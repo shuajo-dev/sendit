@@ -40,4 +40,20 @@ describe("schema and gym seed", () => {
       ).run(),
     ).rejects.toThrow(/CHECK/);
   });
+
+  it("enforces foreign keys on attempts", async () => {
+    await env.DB.batch([
+      env.DB.prepare(
+        "INSERT INTO users (id, google_sub, email, name, is_demo, created_at) VALUES ('u2','sub2','c@d.e','C',0,1)",
+      ),
+      env.DB.prepare(
+        "INSERT INTO problems (id, user_id, gym_id, grade_id, label, created_at) VALUES ('p2','u2','bhive','bhive-green',NULL,1)",
+      ),
+    ]);
+    await expect(
+      env.DB.prepare(
+        "INSERT INTO attempts (id, user_id, session_id, problem_id, started_at, ended_at, result) VALUES ('a2','u2','missing-session','p2',NULL,2,'sent')",
+      ).run(),
+    ).rejects.toThrow(/FOREIGN KEY/);
+  });
 });
