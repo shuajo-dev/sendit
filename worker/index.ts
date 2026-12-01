@@ -5,7 +5,7 @@ export default {
       return Response.json({ ok: true });
     }
     if (pathname.startsWith("/api/")) {
-      return Response.json({ error: "not_found" }, { status: 404 });
+      return Response.json({ error: { code: "not_found", message: "Not found" } }, { status: 404 });
     }
     return env.ASSETS.fetch(request);
   },
