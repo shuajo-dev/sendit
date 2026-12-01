@@ -1,0 +1,9 @@
+{
+  "name": "sendit",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-08-22",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "sendit", "database_id": "local-placeholder", "migrations_dir": "migrations" }],
+  "triggers": { "crons": ["0 20 * * 0"] },
+  "vars": { "GOOGLE_REDIRECT_URI": "http://localhost:5173/api/auth/google/callback", "ALLOWED_EMAILS": "" }
+}
