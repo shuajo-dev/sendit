@@ -223,7 +223,7 @@ describe("POST /api/auth/demo and the demo guard", () => {
   }
   const stubTable: Route[] = [
     ...routes,
-    { method: "POST", path: "/api/sessions", auth: "user", handler: async () => json({ ok: true }, 201) },
+    { method: "POST", path: "/api/stub-write", auth: "user", handler: async () => json({ ok: true }, 201) },
     { method: "GET", path: "/api/probe", auth: "user", handler: async () => json({ ok: true }) },
   ];
 
@@ -246,7 +246,7 @@ describe("POST /api/auth/demo and the demo guard", () => {
   it("blocks demo writes with 403 demo_read_only", async () => {
     const app = makeApp({}, stubTable);
     const { cookie } = await demoCookie(app);
-    const res = await call(app, "POST", "/api/sessions", { cookie, body: {} });
+    const res = await call(app, "POST", "/api/stub-write", { cookie, body: {} });
     expect(res.status).toBe(403);
     expect(await res.json()).toEqual({ error: { code: "demo_read_only", message: expect.any(String) } });
   });
@@ -260,7 +260,7 @@ describe("POST /api/auth/demo and the demo guard", () => {
   it("lets a real user write", async () => {
     const app = makeApp({}, stubTable);
     const { cookie } = await createUser("real@example.com");
-    expect((await call(app, "POST", "/api/sessions", { cookie, body: {} })).status).toBe(201);
+    expect((await call(app, "POST", "/api/stub-write", { cookie, body: {} })).status).toBe(201);
   });
 
   it("exempts logout and demo login for demo users", async () => {

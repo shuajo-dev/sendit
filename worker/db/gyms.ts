@@ -47,3 +47,17 @@ export async function listGyms(db: D1Database): Promise<Gym[]> {
   }
   return [...gyms.values()];
 }
+
+export async function gymExists(db: D1Database, gymId: string): Promise<boolean> {
+  const row = await db.prepare("SELECT 1 AS ok FROM gyms WHERE id = ?").bind(gymId).first();
+  return row !== null;
+}
+
+/** True when the grade exists and belongs to the gym. Grades are shared, seeded data. */
+export async function gradeInGym(db: D1Database, gradeId: string, gymId: string): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT 1 AS ok FROM grades WHERE id = ? AND gym_id = ?")
+    .bind(gradeId, gymId)
+    .first();
+  return row !== null;
+}
