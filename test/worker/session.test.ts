@@ -8,6 +8,8 @@ import {
   hashToken,
   resolveAuthSession,
 } from "../../worker/auth/session";
+import { HttpError } from "../../worker/http";
+import type { Route } from "../../worker/http";
 import { call, createUser, makeApp } from "./helpers";
 
 const T0 = 1_700_000_000_000;
@@ -179,4 +181,26 @@ describe("POST /api/auth/logout", () => {
     const res = await call(makeApp(), "POST", "/api/auth/logout", { origin: "http://evil.test" });
     expect(res.status).toBe(403);
   });
+});
+
+describe("renewal cookie on error responses", () => {
+  const boom = (err: Error): Route[] => [
+    { method: "GET", path: "/api/boom", auth: "user", handler: async () => { throw err; } },
+  ];
+
+  for (const [label, err, status] of [
+    ["HttpError 400", new HttpError(400, "bad_request", "nope"), 400],
+    ["plain Error", new Error("kaboom"), 500],
+  ] as const) {
+    it(`still sends the renewed cookie when the handler throws ${label}`, async () => {
+      const { id, cookie } = await createUser(uniq("err"), T0);
+      const now = T0 + 16 * DAY;
+      const res = await call(makeApp({ now: () => now }, boom(err)), "GET", "/api/boom", { cookie });
+      expect(res.status).toBe(status);
+      const set = res.headers.get("Set-Cookie")!;
+      expect(set).toContain("sendit_session=" + cookie.split("=")[1]);
+      expect(set).toContain(`Max-Age=${SESSION_TTL_MS / 1000}`);
+      expect((await sessionRows(id))[0].expires_at).toBe(now + SESSION_TTL_MS);
+    });
+  }
 });
