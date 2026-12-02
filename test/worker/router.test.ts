@@ -107,6 +107,19 @@ describe("request checks", () => {
     expect((await call(app, "POST", "/api/things")).status).toBe(201);
   });
 
+  it("treats Content-Length: 0 without a content type as bodyless", async () => {
+    const req = new Request("http://localhost/api/things", {
+      method: "POST",
+      headers: { Origin: "http://localhost", "Content-Length": "0" },
+    });
+    expect((await app.fetch(req, env)).status).toBe(201);
+  });
+
+  it("checks origin before reporting 405", async () => {
+    const res = await call(app, "DELETE", "/api/things", { origin: "https://evil.example" });
+    expect(res.status).toBe(403);
+  });
+
   it("requires a user on auth: user routes", async () => {
     const res = await call(app, "GET", "/api/private");
     expect(res.status).toBe(401);

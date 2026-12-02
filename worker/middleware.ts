@@ -13,6 +13,9 @@ export function checkOrigin(req: Request): void {
 /** Requests that carry a body must be JSON. Bodyless requests (e.g. logout) pass. */
 export function checkContentType(req: Request): void {
   if (req.method === "GET" || req.body === null) return;
+  // Browsers send Content-Length: 0 for a bodyless POST, and workerd may still
+  // expose an empty stream. Chunked bodies have no Content-Length and are checked.
+  if (req.headers.get("Content-Length") === "0") return;
   const type = req.headers.get("Content-Type") ?? "";
   if (!/^application\/json\s*(;|$)/i.test(type)) {
     throw new HttpError(415, "unsupported_media_type", "Content-Type must be application/json");

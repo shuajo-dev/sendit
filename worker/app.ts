@@ -8,12 +8,13 @@ export function createApp(deps: AppDeps, routes: Route[]) {
 
   async function handle(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
+    // Request-level checks run before matching so a 405/404 never hides them.
+    checkOrigin(req);
+    checkContentType(req);
     const match = matchRoute(compiled, req.method, url);
     if (match.kind === "none") return errorResponse(404, "not_found", "Not found");
     if (match.kind === "wrong_method") return errorResponse(405, "method_not_allowed", "Method not allowed");
 
-    checkOrigin(req);
-    checkContentType(req);
     const user = await resolveUser(req, env);
     requireUser(match.route, user);
     demoGuard(req, user);
