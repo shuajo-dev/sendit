@@ -1,0 +1,77 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--btn-h);
+  padding: 0 var(--space-5);
+  border: 0;
+  border-radius: var(--radius-btn);
+  font: 600 var(--text-base) / 1.2 var(--font-sans);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--dur-fast) var(--ease-out),
+    filter var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.6;
+  transform: none;
+}
+
+.block {
+  display: flex;
+  width: 100%;
+}
+
+.start {
+  background: var(--start-bg);
+  color: var(--start-fg);
+}
+
+.sent {
+  background: var(--sent-bg);
+  color: var(--sent-fg);
+}
+
+.fell {
+  background: var(--fell-bg);
+  color: var(--fell-fg);
+  border: 2px solid var(--fell-line);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--ink);
+  border: 2px solid var(--line);
+}
+
+@media (hover: hover) {
+  .start:hover:not(:disabled),
+  .sent:hover:not(:disabled) {
+    filter: brightness(1.08);
+  }
+
+  .fell:hover:not(:disabled),
+  .ghost:hover:not(:disabled) {
+    border-color: var(--ink);
+  }
+}
+
+span.btn {
+  cursor: default;
+}
+
+span.btn:active {
+  transform: none;
+}

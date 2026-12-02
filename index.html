@@ -2,8 +2,25 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="description" content="SendIt is a bouldering log. Log each attempt at the wall and track sends and flashes by grade at every gym you climb." />
     <title>SendIt</title>
+    <script>
+      // Set the wall before first paint so there is no theme flash.
+      // Stored choice (sendit_theme), else the system preference; storage may be blocked.
+      (function () {
+        var t;
+        try { t = localStorage.getItem("sendit_theme"); } catch (e) {}
+        if (t !== "chalk" && t !== "night") {
+          try { t = matchMedia("(prefers-color-scheme: dark)").matches ? "night" : "chalk"; } catch (e) { t = "chalk"; }
+        }
+        document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
+    <link rel="preload" href="/fonts/IBMPlexSans-Regular-Latin1.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/IBMPlexSans-SemiBold-Latin1.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/IBMPlexSans-Bold-Latin1.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <div id="root"></div>

@@ -1,0 +1,127 @@
+/*
+ * SendIt design tokens. Two walls, one system:
+ *   Chalk wall: painted off-white wall, black ink.
+ *   Night wall: near-black wall, spotlit colour.
+ * The theme lives on <html data-theme>, set before first paint by index.html.
+ * Tag colours are grade data (BHive tags), never UI chrome.
+ */
+
+:root {
+  /* Type */
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --text-xs: 0.75rem;     /* 12: fine print, pills */
+  --text-sm: 0.8125rem;   /* 13: meta, sub lines */
+  --text-md: 0.9375rem;   /* 15: card names, bar title */
+  --text-base: 1rem;      /* 16: body, buttons */
+  --text-lg: 1.1875rem;   /* 19: screen title */
+  --text-display: 2.5rem; /* 40: wordmark */
+
+  /* Space (4px base) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+
+  /* Shape */
+  --radius-sm: 10px;
+  --radius-btn: 13px;
+  --radius-card: 16px;
+  --radius-sheet: 22px;
+  --radius-pill: 999px;
+  --line-w: 1.5px;
+  --live-w: 2.5px;
+
+  /* Size */
+  --tap: 48px;        /* minimum target at the wall */
+  --btn-h: 50px;
+  --column: 430px;    /* phone-width column, centred on desktop */
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur-state: 200ms;
+
+  /* Grade data: BHive tag colours (same on both walls) */
+  --tag-green: #1e9e48;
+  --tag-yellow: #ffd21f;
+  --tag-red: #de2a30;
+  --tag-black: #17171a;
+  --tag-blue: #1f68db;
+  --tag-pink: #ff5fa6;
+  --tag-teal: #11a89c;
+  --tag-orange: #ff7a1a;
+}
+
+:root,
+[data-theme="chalk"] {
+  color-scheme: light;
+  --bg: #f4f2ec;
+  --surface: #ffffff;
+  --line: #ddd9cf;
+  --ink: #141414;
+  --muted: #5b5850;
+
+  --start-bg: #141414;
+  --start-fg: #ffffff;
+  --sent-bg: #c8007a;
+  --sent-fg: #ffffff;
+  --flash: #ffe14a;
+  --flash-fg: #141414;
+  --purple: #6a2bb0;
+  --cyan: #00739e;
+  --live: #141414;
+  --fell-bg: #ffffff;
+  --fell-fg: #141414;
+  --fell-line: #141414;
+
+  --danger: #b3261e;
+  --focus: #00739e;
+  --selection: #ffe14a;
+  --selection-fg: #141414;
+
+  --hole: rgba(0, 0, 0, 0.35);
+  --hold-shade: rgba(0, 0, 0, 0.2);
+  --hold-edge: rgba(20, 20, 20, 0.14);
+  --hold-black-ring: transparent;
+  --shadow-raised: 0 6px 18px rgba(20, 20, 20, 0.08), 0 1px 3px rgba(20, 20, 20, 0.06);
+  --scrim: rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="night"] {
+  color-scheme: dark;
+  --bg: #0f1012;
+  --surface: #1a1b1f;
+  --line: #2e2f35;
+  --ink: #f2f1ec;
+  --muted: #a6a6ad;
+
+  --start-bg: #22c4f0;
+  --start-fg: #0f1012;
+  --sent-bg: #d6007f;
+  --sent-fg: #ffffff;
+  --flash: #ffe14a;
+  --flash-fg: #141414;
+  --purple: #b793f2;
+  --cyan: #4fd3fa;
+  --live: #22c4f0;
+  --fell-bg: #2a2b31;
+  --fell-fg: #f2f1ec;
+  --fell-line: #2a2b31;
+
+  --danger: #ff8a80;
+  --focus: #4fd3fa;
+  --selection: #4fd3fa;
+  --selection-fg: #0f1012;
+
+  --hole: rgba(0, 0, 0, 0.45);
+  --hold-shade: rgba(0, 0, 0, 0.2);
+  --hold-edge: transparent;
+  --hold-black-ring: #6a6b72;
+  --shadow-raised: 0 8px 24px rgba(0, 0, 0, 0.45), 0 1px 3px rgba(0, 0, 0, 0.3);
+  --scrim: rgba(0, 0, 0, 0.6);
+}
