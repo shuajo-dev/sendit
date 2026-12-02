@@ -100,7 +100,7 @@ export const demoLogin: Handler = async (req, ctx) => {
   const count = await ctx.env.DB.prepare("SELECT COUNT(*) AS c FROM sessions WHERE user_id = ?")
     .bind(DEMO_USER_ID)
     .first<{ c: number }>();
-  if (!count || count.c === 0) await regenerateDemoData(ctx.env.DB, ctx.now);
+  if (!count || count.c === 0) await regenerateDemoData(ctx.env.DB, ctx.now, "insert");
   const session = await createAuthSession(ctx.env.DB, DEMO_USER_ID, ctx.now);
   return new Response(null, {
     status: 204,

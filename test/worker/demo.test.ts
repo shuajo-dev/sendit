@@ -4,7 +4,7 @@ import { DEMO_USER_ID } from "../../shared/constants";
 import { getProgression } from "../../worker/db/progression";
 import { listGyms } from "../../worker/db/gyms";
 import { demoSeed, generateDemoData, isoWeek, manilaDayStart, mulberry32 } from "../../worker/demo/generate";
-import { writeDemoData } from "../../worker/demo/write";
+import { regenerateDemoData, writeDemoData } from "../../worker/demo/write";
 import { DAY, HOUR, BHIVE_BLUE, newUser, uid } from "./fixtures";
 import { call, makeApp } from "./helpers";
 
@@ -223,6 +223,16 @@ describe("scheduled and demo login", () => {
     const app = makeApp({ now: () => NOW });
     await app.scheduled(env);
     expect(await counts(other.id)).toEqual({ sessions: 1, problems: 0, attempts: 0 });
+  });
+
+  it("concurrent lazy seeds both succeed and match a single seed", async () => {
+    await regenerateDemoData(env.DB, NOW, "insert");
+    const single = await counts();
+    await wipeDemo();
+    await Promise.all([regenerateDemoData(env.DB, NOW, "insert"), regenerateDemoData(env.DB, NOW, "insert")]);
+    expect(await counts()).toEqual(single);
+    const rows = (await getProgression(env.DB, DEMO_USER_ID, "bhive")).filter((r) => r.gradeId === BHIVE_BLUE);
+    expect(rows.map((r) => r.flashed + r.sent).slice(-4)).toEqual([5, 4, 2, 1]);
   });
 
   it("demo login seeds an empty demo account, then does not reseed", async () => {

@@ -17,7 +17,15 @@ export async function writeDemoData(db: D1Database, data: DemoData): Promise<voi
     db.prepare("DELETE FROM problems WHERE user_id = ?").bind(DEMO_USER_ID),
     db.prepare("DELETE FROM sessions WHERE user_id = ?").bind(DEMO_USER_ID),
   ]);
+  await insertDemoData(db, data);
+}
 
+/**
+ * Insert-only (no DELETE): used by the lazy seed on an empty demo account. Concurrent first
+ * logins insert the same ids, and neither can delete the other's parent rows mid-way, so no
+ * foreign-key failure is possible.
+ */
+export async function insertDemoData(db: D1Database, data: DemoData): Promise<void> {
   const stmts: D1PreparedStatement[] = [
     ...data.sessions.map((s) =>
       db
@@ -41,7 +49,11 @@ export async function writeDemoData(db: D1Database, data: DemoData): Promise<voi
   for (let i = 0; i < stmts.length; i += CHUNK) await db.batch(stmts.slice(i, i + CHUNK));
 }
 
-/** Generates demo data relative to `now` (seed = ISO week) and writes it. */
-export async function regenerateDemoData(db: D1Database, now: number): Promise<void> {
-  await writeDemoData(db, generateDemoData(now, await listGyms(db), demoSeed(now)));
+/**
+ * Generates demo data relative to `now` (seed = ISO week). "replace" (cron) wipes and rewrites;
+ * "insert" (lazy seed of an empty account) only inserts.
+ */
+export async function regenerateDemoData(db: D1Database, now: number, mode: "replace" | "insert" = "replace"): Promise<void> {
+  const data = generateDemoData(now, await listGyms(db), demoSeed(now));
+  await (mode === "insert" ? insertDemoData(db, data) : writeDemoData(db, data));
 }
