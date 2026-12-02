@@ -1,0 +1,150 @@
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+/* Wordmark, lede and cards sit centred in the space above the actions,
+   so a tall phone doesn't open a dead gap between the proof and the buttons. */
+.intro {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: var(--space-6) var(--space-4);
+}
+
+.hero {
+  padding: 0 22px;
+}
+
+.word {
+  font-weight: 700;
+  font-size: var(--text-display);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+/* "It" in Sent magenta: ties the name to the Sent action. */
+.it {
+  color: var(--sent-bg);
+}
+
+.lede {
+  max-width: 34ch;
+  margin-top: var(--space-3);
+  font-size: var(--text-base);
+  line-height: 1.45;
+}
+
+/* Two cards from a session, clipped to the wall: one flashed, one live. */
+.stack {
+  position: relative;
+  height: 190px;
+  margin: var(--space-6) var(--space-4) 0;
+}
+
+.card {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: var(--space-3);
+  background: var(--surface);
+  border: var(--line-w) solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.behind {
+  top: 0;
+  transform: rotate(1.2deg);
+  transform-origin: 30% 100%;
+  animation: tilt 520ms var(--ease-out) 80ms both;
+}
+
+.live {
+  top: 58px;
+  border: var(--live-w) solid var(--live);
+  animation: settle 520ms var(--ease-out) 80ms both;
+}
+
+@keyframes tilt {
+  from {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes settle {
+  from {
+    transform: translateY(10px);
+  }
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.text {
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  font-size: var(--text-md);
+  line-height: 1.3;
+}
+
+.sub {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.timer {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.flashed {
+  margin-left: auto;
+  padding: var(--space-1) 9px;
+  border-radius: var(--radius-pill);
+  background: var(--flash);
+  color: var(--flash-fg);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.btns {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: 10px;
+}
+
+.btns > * {
+  flex: 1;
+}
+
+/* Bottom-anchored, in thumb reach. */
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-4) var(--space-4) 22px;
+}
+
+.fine {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  text-align: center;
+}
+
+.error {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--danger);
+  text-align: center;
+}

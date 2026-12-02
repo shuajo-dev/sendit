@@ -1,0 +1,147 @@
+/* A hold: irregular rounded body, shaded lower edge, one bolt hole. */
+.hold {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 30px;
+  border-radius: 52% 48% 44% 56% / 58% 46% 54% 42%;
+  box-shadow:
+    inset -3px -4px 0 var(--hold-shade),
+    0 0 0 1px var(--hold-edge);
+  font: 700 11px / 1 var(--font-mono);
+  letter-spacing: -0.02em;
+}
+
+.tag {
+  background: var(--hold-color);
+}
+
+.tag::after {
+  content: "";
+  position: absolute;
+  top: 38%;
+  left: 30%;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--hole);
+}
+
+/* The black tag would vanish on Night wall; ring it. */
+.black {
+  box-shadow:
+    inset -3px -4px 0 var(--hold-shade),
+    0 0 0 1.5px var(--hold-black-ring);
+}
+
+/* V scale: a neutral ink hold printed with the grade. */
+.v {
+  background: var(--ink);
+  color: var(--bg);
+  box-shadow: inset -3px -4px 0 var(--hold-shade);
+}
+
+.sm {
+  width: 20px;
+  height: 18px;
+  font-size: 8px;
+}
+
+.sm.tag::after {
+  width: 4px;
+  height: 4px;
+}
+
+.sm.v {
+  width: 26px;
+}
+
+.lg {
+  width: 52px;
+  height: 46px;
+  font-size: 15px;
+}
+
+.lg.tag::after {
+  width: 8px;
+  height: 8px;
+}
+
+/* Slices: 8-wedge pie, N filled, drawn in ink. */
+.pie {
+  display: inline-block;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  color: var(--ink);
+}
+
+.pie.sm {
+  width: 20px;
+  height: 20px;
+}
+
+.pie.lg {
+  width: 46px;
+  height: 46px;
+}
+
+.pie svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.on {
+  fill: currentColor;
+}
+
+.off {
+  fill: none;
+}
+
+.rule {
+  stroke: currentColor;
+  stroke-opacity: 0.4;
+  stroke-width: 1;
+}
+
+.gap {
+  stroke: var(--surface);
+  stroke-width: 1.25;
+}
+
+.rim {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+/* Chip with its visible label: hold, then the grade in text. */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: var(--text-sm);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.chip-sm {
+  gap: 6px;
+  font-size: var(--text-xs);
+}
+
+.chip-lg {
+  gap: 10px;
+  font-size: var(--text-md);
+}
+
+.text {
+  min-width: 0;
+}
