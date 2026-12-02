@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Me } from "../../shared/types";
 import { mockFetch } from "../test/fetch";
 import { App } from "./App";
@@ -54,9 +54,47 @@ describe("App boot", () => {
     expect(await screen.findByRole("heading", { name: "Practice session" })).toBeTruthy();
     expect(window.location.pathname).toBe("/practice");
   });
+
+  it.each([
+    ["a 500", () => ({ status: 500, body: { error: { code: "internal", message: "Boom" } } })],
+    ["a non-JSON 502", () => ({ status: 502, raw: "<html>Bad gateway</html>" })],
+  ])("%s from /api/me shows a retry state, not Landing; Try again recovers", async (_, failure) => {
+    at("/home");
+    let healthy = false;
+    mockFetch({ "GET /api/me": () => (healthy ? { status: 200, body: me } : failure()) });
+    render(<App />);
+    expect(await screen.findByText("Couldn't reach SendIt.")).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 1, name: "SendIt" })).toBeNull();
+    expect(window.location.pathname).toBe("/home");
+
+    healthy = true;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(/Josh/)).toBeTruthy();
+    expect(window.location.pathname).toBe("/home");
+  });
+
+  it("a network drop on /api/me shows the retry state", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    render(<App />);
+    expect(await screen.findByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { level: 1, name: "SendIt" })).toBeNull();
+  });
 });
 
 describe("App auth flow", () => {
+  it("demo POST succeeds but /api/me fails: shows the error and stays on /", async () => {
+    let posted = false;
+    mockFetch({
+      "GET /api/me": () => (posted ? { status: 500, body: { error: { code: "internal", message: "Boom" } } } : unauth),
+      "POST /api/auth/demo": () => { posted = true; return { status: 204 }; },
+    });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "Try the demo" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/demo didn't start/i);
+    expect(window.location.pathname).toBe("/");
+    expect(screen.getByRole("heading", { level: 1, name: "SendIt" })).toBeTruthy();
+  });
+
   it("demo sign-in from Landing lands on Home with the sample-data note", async () => {
     let signedIn = false;
     mockFetch({

@@ -1,25 +1,47 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Me } from "../../shared/types";
-import { api, setOnUnauthenticated } from "../api/client";
+import { ApiError, api, setOnUnauthenticated } from "../api/client";
+import { ConnectionError } from "../screens/ConnectionError/ConnectionError";
 import { Home } from "../screens/Home/Home";
 import { InviteOnly } from "../screens/InviteOnly/InviteOnly";
 import { Landing } from "../screens/Landing/Landing";
 import { NotBuilt } from "../screens/NotBuilt/NotBuilt";
 import { isProtected, navigate, parseRoute, useRoute } from "./router";
 
-type Auth = { status: "loading" } | { status: "anon" } | { status: "authed"; me: Me };
+type Auth = { status: "loading" } | { status: "anon" } | { status: "error" } | { status: "authed"; me: Me };
+
+/** What GET /api/me told us: a user, no session (401), or nothing usable. */
+type MeOutcome = "signedIn" | "anon" | "error";
 
 export function App() {
   const route = useRoute();
   const [auth, setAuth] = useState<Auth>({ status: "loading" });
 
-  const loadMe = useCallback(async () => {
+  // Only a 401 means "signed out". A 500 or a network drop is an error, never
+  // a reason to show Landing; the caller decides how to surface it.
+  const loadMe = useCallback(async (): Promise<MeOutcome> => {
     try {
       setAuth({ status: "authed", me: await api<Me>("GET", "/api/me") });
-    } catch {
-      setAuth({ status: "anon" });
+      return "signedIn";
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) {
+        setAuth({ status: "anon" });
+        return "anon";
+      }
+      return "error";
     }
   }, []);
+
+  const boot = useCallback(async () => {
+    setAuth({ status: "loading" });
+    if ((await loadMe()) === "error") setAuth({ status: "error" });
+  }, [loadMe]);
+
+  // After a demo or other sign-in: reject unless /api/me confirms the user,
+  // so the screen shows its error instead of navigating into a bounce.
+  const confirmSignedIn = useCallback(async () => {
+    if ((await loadMe()) !== "signedIn") throw new Error("Signed in, but the account didn't load");
+  }, [loadMe]);
 
   useEffect(() => {
     // Any 401 (boot check or an expired session mid-use) drops to signed out.
@@ -27,9 +49,9 @@ export function App() {
       setAuth({ status: "anon" });
       if (isProtected(parseRoute(window.location.pathname))) navigate("/", { replace: true });
     });
-    void loadMe();
+    void boot();
     return () => setOnUnauthenticated(null);
-  }, [loadMe]);
+  }, [boot]);
 
   useEffect(() => {
     if (auth.status === "authed" && route.name === "landing") navigate("/home", { replace: true });
@@ -37,13 +59,14 @@ export function App() {
   }, [auth.status, route]);
 
   // Open routes render without waiting on auth.
-  if (route.name === "inviteOnly") return <InviteOnly onSignedIn={loadMe} />;
+  if (route.name === "inviteOnly") return <InviteOnly onSignedIn={confirmSignedIn} />;
   if (route.name === "session" && route.practice) {
     return <NotBuilt title="Practice session" back={{ label: "Back to start", path: "/" }} />;
   }
 
   if (auth.status === "loading") return <Boot />;
-  if (auth.status === "anon") return <Landing onSignedIn={loadMe} />;
+  if (auth.status === "error") return <ConnectionError onRetry={() => void boot()} />;
+  if (auth.status === "anon") return <Landing onSignedIn={confirmSignedIn} />;
 
   switch (route.name) {
     case "landing":

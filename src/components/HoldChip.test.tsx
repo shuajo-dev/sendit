@@ -32,6 +32,33 @@ describe("HoldChip", () => {
     expect(chip.querySelectorAll("[data-filled='false']")).toHaveLength(3);
   });
 
+  describe("visible label (colour is never the only carrier)", () => {
+    const blue = grade({ label: "Blue", colorKey: "blue", sortOrder: 5 });
+    const v4 = grade({ label: "V4", sortOrder: 4 });
+    const five = grade({ label: "5", sortOrder: 5 });
+
+    it.each([
+      ["color", blue, "Blue"],
+      ["v", v4, "V4"],
+      ["slices", five, "5 of 8"],
+    ] as const)("%s: shows the grade as text by default, announced once", (scaleKind, g, text) => {
+      const { container } = render(<HoldChip grade={g} scaleKind={scaleKind} />);
+      expect(container.textContent).toContain(text);
+      // One accessible name (the img); the visible text is not announced again.
+      expect(screen.getByRole("img", { name: text })).toBeTruthy();
+      for (const el of screen.getAllByText(text)) expect(el.closest("[aria-hidden='true']")).not.toBeNull();
+    });
+
+    it.each([
+      ["color", blue, "Blue"],
+      ["slices", five, "5 of 8"],
+    ] as const)("%s: label='adjacent' hides the text but keeps the accessible name", (scaleKind, g, text) => {
+      const { container } = render(<HoldChip grade={g} scaleKind={scaleKind} label="adjacent" />);
+      expect(container.textContent).not.toContain(text);
+      expect(screen.getByRole("img", { name: text })).toBeTruthy();
+    });
+  });
+
   it("accepts a size", () => {
     render(<HoldChip grade={grade({ label: "Teal", colorKey: "teal" })} scaleKind="color" size="lg" />);
     expect(screen.getByRole("img", { name: "Teal" }).getAttribute("data-size")).toBe("lg");

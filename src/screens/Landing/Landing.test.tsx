@@ -43,6 +43,18 @@ describe("Landing", () => {
     expect(window.location.pathname).toBe("/");
   });
 
+  it("shows the error and stays put when loading the demo user fails after sign-in", async () => {
+    mockFetch({ "POST /api/auth/demo": { status: 204 } });
+    const onSignedIn = vi.fn(async () => {
+      throw new Error("me failed");
+    });
+    render(<Landing onSignedIn={onSignedIn} />);
+    await userEvent.click(screen.getByRole("button", { name: "Try the demo" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/demo didn't start/i);
+    expect(window.location.pathname).toBe("/");
+    expect(screen.getByRole("button", { name: "Try the demo" })).toHaveProperty("disabled", false);
+  });
+
   it("has a theme toggle", () => {
     render(<Landing />);
     expect(screen.getByRole("button", { name: /Switch to (Night|Chalk) wall/ })).toBeTruthy();

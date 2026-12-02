@@ -8,6 +8,15 @@ interface Props {
   grade: Grade;
   scaleKind: ScaleKind;
   size?: HoldChipSize;
+  /**
+   * Where the grade's text label lives. Colour is never the only carrier.
+   * - "visible" (default): the chip prints its own label beside the hold.
+   * - "adjacent": the caller already prints the grade name right next to the
+   *   chip (e.g. "Yellow · overhang"), so the chip shows the hold alone. The
+   *   accessible name stays either way. V holds always print their grade on
+   *   the hold itself, since a blank neutral hold would carry nothing.
+   */
+  label?: "visible" | "adjacent";
 }
 
 const TAGS = new Set(["green", "yellow", "red", "black", "blue", "pink", "teal", "orange"]);
@@ -28,13 +37,28 @@ function sliceCount(grade: Grade): number {
 /**
  * The signature: every grade is a hold. BHive grades take their tag colour,
  * V grades a neutral hold printed with the grade, Boulderworld an 8-slice pie.
+ * The hold is the one accessible element (role="img" + aria-label); the visible
+ * label beside it is aria-hidden so the grade is announced once.
  */
-export function HoldChip({ grade, scaleKind, size = "md" }: Props) {
-  const label = gradeLabel(grade, scaleKind);
+export function HoldChip({ grade, scaleKind, size = "md", label = "visible" }: Props) {
+  const name = gradeLabel(grade, scaleKind);
+  const hold = <Hold grade={grade} scaleKind={scaleKind} size={size} name={name} />;
+  // V holds already print the grade on the hold.
+  if (label === "adjacent" || scaleKind === "v") return hold;
+  return (
+    <span className={`${styles.chip} ${styles[`chip-${size}`]}`}>
+      {hold}
+      <span className={styles.text} aria-hidden="true">
+        {name}
+      </span>
+    </span>
+  );
+}
 
+function Hold({ grade, scaleKind, size, name }: { grade: Grade; scaleKind: ScaleKind; size: HoldChipSize; name: string }) {
   if (scaleKind === "slices") {
     return (
-      <span role="img" aria-label={label} className={`${styles.pie} ${styles[size]}`} data-size={size}>
+      <span role="img" aria-label={name} className={`${styles.pie} ${styles[size]}`} data-size={size}>
         <Pie filled={sliceCount(grade)} />
       </span>
     );
@@ -42,7 +66,7 @@ export function HoldChip({ grade, scaleKind, size = "md" }: Props) {
 
   if (scaleKind === "v") {
     return (
-      <span role="img" aria-label={label} className={`${styles.hold} ${styles.v} ${styles[size]}`} data-size={size}>
+      <span role="img" aria-label={name} className={`${styles.hold} ${styles.v} ${styles[size]}`} data-size={size}>
         <span aria-hidden="true">{grade.label}</span>
       </span>
     );
@@ -53,7 +77,7 @@ export function HoldChip({ grade, scaleKind, size = "md" }: Props) {
   return (
     <span
       role="img"
-      aria-label={label}
+      aria-label={name}
       className={`${styles.hold} ${styles.tag} ${key === "black" ? styles.black : ""} ${styles[size]}`}
       data-size={size}
       data-color={key ?? undefined}

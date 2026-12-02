@@ -37,7 +37,7 @@ export function Landing({ onSignedIn }: { onSignedIn?: OnSignedIn }) {
           >
             <div className={`${styles.card} ${styles.behind}`} aria-hidden="true">
               <div className={styles.row}>
-                <HoldChip grade={YELLOW} scaleKind="color" />
+                <HoldChip grade={YELLOW} scaleKind="color" label="adjacent" />
                 <div className={styles.text}>
                   <div className={styles.name}>Yellow · overhang</div>
                   <div className={styles.sub}>1 attempt</div>
@@ -47,7 +47,7 @@ export function Landing({ onSignedIn }: { onSignedIn?: OnSignedIn }) {
             </div>
             <div className={`${styles.card} ${styles.live}`} aria-hidden="true">
               <div className={styles.row}>
-                <HoldChip grade={BLUE} scaleKind="color" />
+                <HoldChip grade={BLUE} scaleKind="color" label="adjacent" />
                 <div className={styles.text}>
                   <div className={styles.name}>Blue · cave left</div>
                   <div className={styles.sub}>

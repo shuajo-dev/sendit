@@ -2,6 +2,11 @@ import { useState } from "react";
 import { api } from "../api/client";
 import { navigate } from "./router";
 
+/**
+ * Runs after the sign-in POST succeeds, before navigating Home. Reject to say
+ * the sign-in didn't take (e.g. /api/me failed); the hook then shows its error
+ * and stays put instead of navigating.
+ */
 export type OnSignedIn = () => void | Promise<void>;
 
 /**
