@@ -7,9 +7,9 @@ describe("schema and gym seed", () => {
     const gyms = await listGyms(env.DB);
     expect(gyms.map((g) => [g.slug, g.scaleKind])).toEqual([
       ["bhive", "color"],
+      ["boulderspace", "v"],
       ["boulderworld", "slices"],
       ["goodclimbs", "v"],
-      ["zboulderspace", "v"],
     ]);
     const bhive = gyms.find((g) => g.slug === "bhive")!;
     expect(bhive.grades.map((g) => g.colorKey)).toEqual([
