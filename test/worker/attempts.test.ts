@@ -104,3 +104,42 @@ describe("DELETE /api/attempts/:id", () => {
     expect(await count(b.id)).toBe(1);
   });
 });
+
+describe("attempt timestamp bounds", () => {
+  it("rejects negative and far-future timestamps; accepts small clock skew", async () => {
+    const { app, cookie, s, p } = await setup();
+    expect((await addAttempt(app, cookie, s.id, p.id, -1)).res.status).toBe(400);
+    expect((await addAttempt(app, cookie, s.id, p.id, T0 + 10 * 60 * 1000)).res.status).toBe(400);
+    expect((await addAttempt(app, cookie, s.id, p.id, T0 + 60 * 1000)).res.status).toBe(201);
+    const r = await addAttempt(app, cookie, s.id, p.id, T0, "fell", -5);
+    expect(r.res.status).toBe(400);
+    const f = await addAttempt(app, cookie, s.id, p.id, T0 + 1000, "fell", T0 + 10 * 60 * 1000);
+    expect(f.res.status).toBe(400);
+  });
+
+  it("a backdated attempt does not close the session it was logged in", async () => {
+    const t = { now: T0 };
+    const app = makeApp({ now: () => t.now });
+    const { cookie } = await newUser();
+    const s = await startSession(app, cookie);
+    const p = await addProblem(app, cookie, s.id);
+    t.now = T0 + 60 * 60 * 1000;
+    expect((await addAttempt(app, cookie, s.id, p.id, t.now - 7 * 60 * 60 * 1000)).res.status).toBe(201);
+    const open = (await (await call(app, "GET", "/api/sessions/open", { cookie })).json()) as { id: string } | null;
+    expect(open?.id).toBe(s.id);
+  });
+
+  it("idle close never sets ended_at before started_at", async () => {
+    const t = { now: T0 };
+    const app = makeApp({ now: () => t.now });
+    const { cookie } = await newUser();
+    const s = await startSession(app, cookie);
+    const p = await addProblem(app, cookie, s.id);
+    await addAttempt(app, cookie, s.id, p.id, T0 - 7 * 60 * 60 * 1000);
+    t.now = T0 + 7 * 60 * 60 * 1000;
+    expect(await (await call(app, "GET", "/api/sessions/open", { cookie })).json()).toBeNull();
+    const row = await env.DB.prepare("SELECT started_at, ended_at FROM sessions WHERE id = ?")
+      .bind(s.id).first<{ started_at: number; ended_at: number }>();
+    expect(row!.ended_at).toBeGreaterThanOrEqual(row!.started_at);
+  });
+});

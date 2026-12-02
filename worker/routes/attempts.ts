@@ -1,3 +1,4 @@
+import { CLOCK_SKEW_MS } from "../../shared/constants";
 import { HttpError, json } from "../http";
 import type { Route } from "../http";
 import { int, oneOf, optionalInt, readJson, uuid } from "../validate";
@@ -18,6 +19,14 @@ export const attemptRoutes: Route[] = [
       const startedAt = optionalInt(body, "startedAt");
       const endedAt = int(body, "endedAt");
       const result = oneOf(body, "result", ["fell", "sent"] as const);
+      // Only impossible values are rejected: old timestamps are legitimate (drift, queued retries),
+      // but a future one would keep the session from ever idling out.
+      const maxTs = ctx.now + CLOCK_SKEW_MS;
+      for (const [key, v] of [["startedAt", startedAt], ["endedAt", endedAt]] as const) {
+        if (v !== null && (v < 0 || v > maxTs)) {
+          throw new HttpError(400, "invalid_body", `${key} is outside the allowed range`);
+        }
+      }
       if (startedAt !== null && startedAt > endedAt) {
         throw new HttpError(400, "invalid_body", "startedAt must not be after endedAt");
       }

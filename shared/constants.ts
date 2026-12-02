@@ -8,3 +8,4 @@ export const SESSION_IDLE_MS = 6 * HOUR_MS;
 export const OPEN_PROJECT_WINDOW_MS = 30 * DAY_MS;
 export const DEMO_USER_ID = "demo";
 export const SESSION_COOKIE = "sendit_session";
+export const CLOCK_SKEW_MS = 5 * 60 * 1000;

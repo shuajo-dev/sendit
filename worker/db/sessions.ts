@@ -23,18 +23,19 @@ const toSession = (r: SessionRow): ClimbSession => ({
  * that moment (not `now`) becomes ended_at.
  */
 export async function closeIfIdle(db: D1Database, userId: string, now: number): Promise<void> {
+  // Latest activity is floored at started_at so a backdated attempt (skewed clock, old queued
+  // retry) can neither close a session that just received activity nor set ended_at < started_at.
+  const latest = (alias: string) =>
+    `MAX(sessions.started_at, COALESCE(
+       (SELECT MAX(${alias}.ended_at) FROM attempts ${alias}
+         WHERE ${alias}.session_id = sessions.id AND ${alias}.user_id = ?),
+       sessions.started_at))`;
   await db
     .prepare(
       `UPDATE sessions
-          SET ended_at = COALESCE(
-                (SELECT MAX(a.ended_at) FROM attempts a
-                  WHERE a.session_id = sessions.id AND a.user_id = ?),
-                sessions.started_at)
+          SET ended_at = ${latest("a")}
         WHERE user_id = ? AND ended_at IS NULL
-          AND COALESCE(
-                (SELECT MAX(a2.ended_at) FROM attempts a2
-                  WHERE a2.session_id = sessions.id AND a2.user_id = ?),
-                sessions.started_at) < ?`,
+          AND ${latest("a2")} < ?`,
     )
     .bind(userId, userId, userId, now - SESSION_IDLE_MS)
     .run();
