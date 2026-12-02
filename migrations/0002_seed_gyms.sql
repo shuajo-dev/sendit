@@ -3,9 +3,9 @@
 
 INSERT INTO gyms (id, slug, name, scale_kind) VALUES
   ('bhive', 'bhive', 'BHive', 'color'),
+  ('boulderspace', 'boulderspace', 'Boulder Space', 'v'),
   ('boulderworld', 'boulderworld', 'Boulderworld', 'slices'),
-  ('goodclimbs', 'goodclimbs', 'Goodclimbs', 'v'),
-  ('zboulderspace', 'zboulderspace', 'ZBoulderspace', 'v');
+  ('goodclimbs', 'goodclimbs', 'Goodclimbs', 'v');
 
 -- BHive: colour tags easiest to hardest; orange is the wildcard (sort_order NULL).
 INSERT INTO grades (id, gym_id, label, sort_order, color_key, v_min, v_max) VALUES
@@ -43,19 +43,19 @@ INSERT INTO grades (id, gym_id, label, sort_order, color_key, v_min, v_max) VALU
   ('goodclimbs-v9', 'goodclimbs', 'V9', 9, NULL, 9, 9),
   ('goodclimbs-v10', 'goodclimbs', 'V10', 10, NULL, 10, 10);
 
--- zboulderspace: V0-V10.
+-- boulderspace: V0-V10.
 INSERT INTO grades (id, gym_id, label, sort_order, color_key, v_min, v_max) VALUES
-  ('zboulderspace-v0', 'zboulderspace', 'V0', 0, NULL, 0, 0),
-  ('zboulderspace-v1', 'zboulderspace', 'V1', 1, NULL, 1, 1),
-  ('zboulderspace-v2', 'zboulderspace', 'V2', 2, NULL, 2, 2),
-  ('zboulderspace-v3', 'zboulderspace', 'V3', 3, NULL, 3, 3),
-  ('zboulderspace-v4', 'zboulderspace', 'V4', 4, NULL, 4, 4),
-  ('zboulderspace-v5', 'zboulderspace', 'V5', 5, NULL, 5, 5),
-  ('zboulderspace-v6', 'zboulderspace', 'V6', 6, NULL, 6, 6),
-  ('zboulderspace-v7', 'zboulderspace', 'V7', 7, NULL, 7, 7),
-  ('zboulderspace-v8', 'zboulderspace', 'V8', 8, NULL, 8, 8),
-  ('zboulderspace-v9', 'zboulderspace', 'V9', 9, NULL, 9, 9),
-  ('zboulderspace-v10', 'zboulderspace', 'V10', 10, NULL, 10, 10);
+  ('boulderspace-v0', 'boulderspace', 'V0', 0, NULL, 0, 0),
+  ('boulderspace-v1', 'boulderspace', 'V1', 1, NULL, 1, 1),
+  ('boulderspace-v2', 'boulderspace', 'V2', 2, NULL, 2, 2),
+  ('boulderspace-v3', 'boulderspace', 'V3', 3, NULL, 3, 3),
+  ('boulderspace-v4', 'boulderspace', 'V4', 4, NULL, 4, 4),
+  ('boulderspace-v5', 'boulderspace', 'V5', 5, NULL, 5, 5),
+  ('boulderspace-v6', 'boulderspace', 'V6', 6, NULL, 6, 6),
+  ('boulderspace-v7', 'boulderspace', 'V7', 7, NULL, 7, 7),
+  ('boulderspace-v8', 'boulderspace', 'V8', 8, NULL, 8, 8),
+  ('boulderspace-v9', 'boulderspace', 'V9', 9, NULL, 9, 9),
+  ('boulderspace-v10', 'boulderspace', 'V10', 10, NULL, 10, 10);
 
 INSERT INTO users (id, google_sub, email, name, is_demo, created_at)
 VALUES ('demo', 'demo', 'demo@sendit.invalid', 'Demo', 1, 0);
