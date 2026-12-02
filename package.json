@@ -20,6 +20,7 @@
   },
   "homepage": "https://github.com/shuajo-dev/sendit#readme",
   "dependencies": {
+    "arctic": "^3.7.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

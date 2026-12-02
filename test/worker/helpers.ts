@@ -8,7 +8,10 @@ import { SESSION_COOKIE } from "../../shared/constants";
 export type App = ReturnType<typeof createApp>;
 
 export function makeApp(overrides: Partial<AppDeps> = {}, table: Route[] = routes): App {
-  return createApp({ now: () => 1_700_000_000_000, google: () => undefined, ...overrides }, table);
+  const noGoogle = (): never => {
+    throw new Error("Google client not stubbed in this test");
+  };
+  return createApp({ now: () => 1_700_000_000_000, google: noGoogle, ...overrides }, table);
 }
 
 export interface CallOpts {

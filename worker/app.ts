@@ -1,7 +1,7 @@
 import { SESSION_COOKIE } from "../shared/constants";
 import { sessionCookie } from "./auth/cookies";
 import { errorResponse } from "./http";
-import type { AppDeps, Ctx, Route } from "./http";
+import type { AppDeps, Ctx, GoogleClient, Route } from "./http";
 import { checkContentType, checkOrigin, demoGuard, requireUser, resolveUser, toErrorResponse } from "./middleware";
 import { compileRoutes, matchRoute } from "./router";
 
@@ -29,9 +29,11 @@ export function createApp(deps: AppDeps, routes: Route[]) {
     // browser must get the matching cookie even on an error response.
     pending.renewal = renewal;
     requireUser(match.route, user);
-    demoGuard(req, user);
+    demoGuard(req, user, match.route);
 
-    const ctx: Ctx = { env, user, params: match.params, now, url };
+    let client: GoogleClient | undefined;
+    const google = () => (client ??= deps.google(env));
+    const ctx: Ctx = { env, user, params: match.params, now, url, google };
     return match.route.handler(req, ctx);
   }
 

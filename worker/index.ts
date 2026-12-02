@@ -1,9 +1,12 @@
+import { Google } from "arctic";
 import { createApp } from "./app";
 import { routes } from "./routes";
 
 const app = createApp(
-  // TODO(Task 5): replace the placeholder with the real Google client factory.
-  { now: () => Date.now(), google: () => undefined },
+  {
+    now: () => Date.now(),
+    google: (env) => new Google(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET, env.GOOGLE_REDIRECT_URI),
+  },
   routes,
 );
 
