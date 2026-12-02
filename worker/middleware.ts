@@ -49,8 +49,12 @@ export function requireUser(route: Route, user: Me | null): void {
   }
 }
 
-/** Blocks writes for the demo user. Pass-through stub until Task 5. */
-export function demoGuard(_req: Request, _user: Me | null): void {}
+/** Blocks writes for the demo user unless the route opts out with `demoAllowed`. */
+export function demoGuard(req: Request, user: Me | null, route: Route): void {
+  if (user?.isDemo && req.method !== "GET" && !route.demoAllowed) {
+    throw new HttpError(403, "demo_read_only", "The demo is read-only. Sign in to log your own climbs.");
+  }
+}
 
 export function toErrorResponse(err: unknown): Response {
   if (err instanceof HttpError) return errorResponse(err.status, err.code, err.message);
