@@ -1,3 +1,5 @@
+import { SESSION_COOKIE } from "../shared/constants";
+import { sessionCookie } from "./auth/cookies";
 import { errorResponse } from "./http";
 import type { AppDeps, Ctx, Route } from "./http";
 import { checkContentType, checkOrigin, demoGuard, requireUser, resolveUser, toErrorResponse } from "./middleware";
@@ -15,12 +17,18 @@ export function createApp(deps: AppDeps, routes: Route[]) {
     if (match.kind === "none") return errorResponse(404, "not_found", "Not found");
     if (match.kind === "wrong_method") return errorResponse(405, "method_not_allowed", "Method not allowed");
 
-    const user = await resolveUser(req, env);
+    const now = deps.now();
+    const { user, renewal } = await resolveUser(req, env, now);
     requireUser(match.route, user);
     demoGuard(req, user);
 
-    const ctx: Ctx = { env, user, params: match.params, now: deps.now(), url };
-    return match.route.handler(req, ctx);
+    const ctx: Ctx = { env, user, params: match.params, now, url };
+    const res = await match.route.handler(req, ctx);
+    if (!renewal || res.headers.getSetCookie().some((c) => c.startsWith(`${SESSION_COOKIE}=`))) return res;
+    // Response headers may be immutable (e.g. fetched responses), so copy before appending.
+    const out = new Response(res.body, res);
+    out.headers.append("Set-Cookie", sessionCookie(renewal.token, renewal.expiresAt, now));
+    return out;
   }
 
   return {
