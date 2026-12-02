@@ -1,4 +1,7 @@
 import type { Me } from "../shared/types";
+import { SESSION_COOKIE } from "../shared/constants";
+import { readCookie } from "./auth/cookies";
+import { resolveAuthSession } from "./auth/session";
 import { HttpError, errorResponse } from "./http";
 import type { Route } from "./http";
 
@@ -22,9 +25,22 @@ export function checkContentType(req: Request): void {
   }
 }
 
-/** Resolve the signed-in user from the session cookie. Stub until Task 4. */
-export async function resolveUser(_req: Request, _env: Env): Promise<Me | null> {
-  return null;
+export interface Resolved {
+  user: Me | null;
+  /** Set when the session was extended and the browser needs a fresh cookie. */
+  renewal: { token: string; expiresAt: number } | null;
+}
+
+/** Resolve the signed-in user from the session cookie. Missing or bad cookies mean `user: null`. */
+export async function resolveUser(req: Request, env: Env, now: number): Promise<Resolved> {
+  const token = readCookie(req, SESSION_COOKIE);
+  if (!token) return { user: null, renewal: null };
+  const session = await resolveAuthSession(env.DB, token, now);
+  if (!session) return { user: null, renewal: null };
+  return {
+    user: session.user,
+    renewal: session.renewed ? { token, expiresAt: session.expiresAt } : null,
+  };
 }
 
 export function requireUser(route: Route, user: Me | null): void {
