@@ -1,6 +1,7 @@
 import { decodeIdToken, generateCodeVerifier, generateState } from "arctic";
 import { DEMO_USER_ID, OAUTH_COOKIE_MAX_AGE_S, SESSION_COOKIE } from "../../shared/constants";
 import type { Handler } from "../http";
+import { regenerateDemoData } from "../demo/write";
 import { isAllowed } from "./allowlist";
 import { readCookie, sessionCookie } from "./cookies";
 import { createAuthSession, deleteAuthSession } from "./session";
@@ -95,6 +96,11 @@ export const googleCallback: Handler = async (req, ctx) => {
 export const demoLogin: Handler = async (req, ctx) => {
   const existing = readCookie(req, SESSION_COOKIE);
   if (existing) await deleteAuthSession(ctx.env.DB, existing);
+  // Lazy seed: an empty demo account (fresh deploy, or never visited) gets data before the session exists.
+  const count = await ctx.env.DB.prepare("SELECT COUNT(*) AS c FROM sessions WHERE user_id = ?")
+    .bind(DEMO_USER_ID)
+    .first<{ c: number }>();
+  if (!count || count.c === 0) await regenerateDemoData(ctx.env.DB, ctx.now, "insert");
   const session = await createAuthSession(ctx.env.DB, DEMO_USER_ID, ctx.now);
   return new Response(null, {
     status: 204,
