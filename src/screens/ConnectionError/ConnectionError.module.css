@@ -15,7 +15,7 @@
 .body {
   max-width: 34ch;
   margin-top: var(--space-3);
-  color: var(--muted);
+  color: var(--ink);
 }
 
 /* Bottom-anchored, in thumb reach. */

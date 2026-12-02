@@ -20,7 +20,7 @@
 
 .word {
   font-weight: 700;
-  font-size: clamp(var(--text-display), 5.5vh, 3.25rem);
+  font-size: var(--text-display);
   line-height: 1;
   letter-spacing: -0.03em;
 }
@@ -64,7 +64,6 @@
 .live {
   top: 58px;
   border: var(--live-w) solid var(--live);
-  box-shadow: var(--shadow-raised);
   animation: settle 520ms var(--ease-out) 80ms both;
 }
 
