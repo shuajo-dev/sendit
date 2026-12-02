@@ -1,5 +1,6 @@
 import { SESSION_COOKIE } from "../shared/constants";
 import { sessionCookie } from "./auth/cookies";
+import { regenerateDemoData } from "./demo/write";
 import { errorResponse } from "./http";
 import type { AppDeps, Ctx, GoogleClient, Route } from "./http";
 import { checkContentType, checkOrigin, demoGuard, requireUser, resolveUser, toErrorResponse } from "./middleware";
@@ -55,7 +56,9 @@ export function createApp(deps: AppDeps, routes: Route[]) {
         return withRenewal(toErrorResponse(err), pending);
       }
     },
-    // Cron work arrives in a later task.
-    async scheduled(_env: Env): Promise<void> {},
+    /** Weekly cron: regenerate the demo account so its relative dates stay fresh. */
+    async scheduled(env: Env): Promise<void> {
+      await regenerateDemoData(env.DB, deps.now());
+    },
   };
 }
