@@ -17,24 +17,17 @@
   font-weight: 600;
 }
 
-.sample {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  background: var(--surface);
-  border: var(--line-w) solid var(--line);
-  border-radius: var(--radius-btn);
-  font-size: var(--text-sm);
-}
-
+/* Demo only: a small pill beside the name. */
 .tag {
-  padding: 3px 9px;
+  display: inline-block;
+  margin-left: var(--space-1);
+  vertical-align: 1px;
+  white-space: nowrap;
+  padding: 2px 8px;
   border-radius: var(--radius-pill);
   background: var(--ink);
   color: var(--bg);
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;

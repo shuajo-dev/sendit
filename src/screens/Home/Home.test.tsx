@@ -181,6 +181,15 @@ describe("Home", () => {
     expect(screen.getByRole("link", { name: /Progression/ }).getAttribute("href")).toBe("/progression");
   });
 
+  it("demo: a Sample data pill sits beside the demo name, with no explanation paragraph", () => {
+    setup(demo);
+    const who = screen.getByText(/Signed in as/);
+    expect(within(who).getByText("Sample data")).toBeTruthy();
+    // A real space, so screen readers and copy/paste don't run the name into the pill.
+    expect(who.textContent).toBe("Signed in as Demo climber Sample data");
+    expect(screen.queryByText(/generated sessions/)).toBeNull();
+  });
+
   it("demo: labels sample data and offers practice instead of Start", async () => {
     window.history.replaceState(null, "", "/home");
     const { fake, user } = setup(demo, { recent: [ended("r1", "bhive", T - DAY)] });

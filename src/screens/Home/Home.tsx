@@ -152,13 +152,13 @@ export function Home({
       <main className={styles.main}>
         <p className={styles.who}>
           Signed in as <strong>{me.name}</strong>
+          {me.isDemo ? (
+            <>
+              {" "}
+              <span className={styles.tag}>Sample data</span>
+            </>
+          ) : null}
         </p>
-        {me.isDemo ? (
-          <p className={styles.sample}>
-            <span className={styles.tag}>Sample data</span>
-            This demo account shows generated sessions, not a real climber's log. It is read-only.
-          </p>
-        ) : null}
 
         {load.status === "loading" ? (
           <div role="status" className={styles.loading}>

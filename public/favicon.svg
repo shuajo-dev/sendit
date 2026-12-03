@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- A climbing hold, drawn like the app's HoldChip: blob, shaded lower-right edge, bolt hole. -->
+  <defs>
+    <path id="b" d="M4 30C2 14 15 3 32 3c17 0 29 9 29 24 0 18-11 33-29 34C14 62 6 46 4 30Z"/>
+    <clipPath id="c"><use href="#b"/></clipPath>
+  </defs>
+  <use href="#b" fill="#8a0055"/>
+  <g clip-path="url(#c)"><use href="#b" fill="#c8007a" transform="translate(-5 -6)"/></g>
+  <circle cx="24" cy="24" r="7" fill="#141414"/>
+  <circle cx="22.5" cy="22.5" r="2.5" fill="#4a4a4a"/>
+</svg>
