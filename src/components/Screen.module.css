@@ -8,11 +8,23 @@
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* Wide viewports: hold the column at a phone's height, centred on the wall. */
+/* Wide viewports: hold the column at a phone's height, framed like a phone.
+   Inner line is the border; the bezel and its outer line are spread shadows,
+   which follow the radius so both curves stay concentric. overflow: clip
+   (not hidden) rounds the corners without breaking sticky footers. */
 @media (min-width: 700px) and (min-height: 760px) {
   .screen {
-    min-height: min(100dvh, 860px);
-    padding-block: clamp(var(--space-4), 6vh, var(--space-10));
+    --bezel: 10px;
+    --frame-gap: clamp(24px, 5vh, 48px);
+    min-height: min(calc(100dvh - 2 * var(--frame-gap)), 860px);
+    margin-block: var(--frame-gap);
+    padding-block: clamp(var(--space-4), 4vh, var(--space-8));
+    border: var(--line-w) solid var(--line);
+    border-radius: 28px;
+    overflow: clip;
+    box-shadow:
+      0 0 0 var(--bezel) var(--surface),
+      0 0 0 calc(var(--bezel) + var(--line-w)) var(--line);
   }
 }
 
@@ -55,11 +67,4 @@
   font-size: var(--text-lg);
   line-height: 1.3;
   letter-spacing: -0.01em;
-}
-
-.quiet {
-  font-weight: 600;
-  font-size: var(--text-md);
-  color: var(--muted);
-  letter-spacing: 0;
 }

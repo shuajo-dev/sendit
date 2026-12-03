@@ -6,7 +6,7 @@ import styles from "./ConnectionError.module.css";
 export function ConnectionError({ onRetry }: { onRetry: () => void }) {
   return (
     <Screen>
-      <TopBar title="sendit.shuajo.dev" quiet />
+      <TopBar />
       <main className={styles.main}>
         <h1 className={styles.title}>Couldn't reach SendIt.</h1>
         <p className={styles.body}>Check your connection, then try again.</p>
