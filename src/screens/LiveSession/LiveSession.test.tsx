@@ -1,0 +1,88 @@
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it } from "vitest";
+import type { SessionDetail } from "../../../shared/types";
+import { fakeLogSource } from "../../test/fakeLogSource";
+import { LiveSession } from "./LiveSession";
+
+const NOW = Date.now();
+const SID = "s1";
+
+const detail = (over: Partial<SessionDetail> = {}): SessionDetail => ({
+  session: { id: SID, gymId: "bhive", startedAt: NOW - 30 * 60_000, endedAt: null },
+  problems: [{ id: "p1", gymId: "bhive", gradeId: "bhive-blue", label: "cave left", createdAt: NOW - 20 * 60_000 }],
+  attempts: [],
+  ...over,
+});
+
+async function setup(d: SessionDetail = detail()) {
+  const fake = fakeLogSource({ detail: d });
+  const user = userEvent.setup();
+  render(<LiveSession source={fake.source} sessionId={SID} />);
+  const card = await screen.findByRole("article", { name: /Blue · cave left/ });
+  return { fake, user, card };
+}
+
+describe("LiveSession", () => {
+  it("Start then Sent logs a sent attempt with startedAt set", async () => {
+    const { fake, user, card } = await setup();
+    await user.click(within(card).getByRole("button", { name: "Start" }));
+    expect(within(card).queryByRole("button", { name: "Start" })).toBeNull();
+    await user.click(within(card).getByRole("button", { name: "Sent" }));
+    expect(fake.source.logAttempt).toHaveBeenCalledTimes(1);
+    expect(fake.source.logAttempt).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: SID, problemId: "p1", startedAt: expect.any(Number), endedAt: expect.any(Number), result: "sent" }),
+    );
+    const a = fake.source.logAttempt.mock.calls[0]![0];
+    expect(a.startedAt).not.toBeNull();
+    expect(a.startedAt!).toBeLessThanOrEqual(a.endedAt);
+  });
+
+  it("Sent on an idle card (skip Start) logs startedAt: null", async () => {
+    const { fake, user, card } = await setup();
+    await user.click(within(card).getByRole("button", { name: "Sent" }));
+    expect(fake.source.logAttempt).toHaveBeenCalledWith(expect.objectContaining({ startedAt: null, result: "sent", problemId: "p1" }));
+    expect(await within(card).findByText("Flashed")).toBeTruthy();
+  });
+
+  it("Undo after Fell calls undoAttempt with the logged attempt's id", async () => {
+    const { fake, user, card } = await setup();
+    await user.click(within(card).getByRole("button", { name: "Fell" }));
+    const logged = await fake.source.logAttempt.mock.results[0]!.value;
+    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    expect(fake.source.undoAttempt).toHaveBeenCalledWith(logged.id);
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+  });
+
+  it("adding a problem takes exactly two taps in the sheet when the label is empty", async () => {
+    const { fake, user } = await setup();
+    await user.click(screen.getByRole("button", { name: "New problem" }));
+    const sheet = await screen.findByRole("dialog", { name: "New problem" });
+    expect(within(sheet).getByLabelText("Label (optional)")).toBeTruthy();
+
+    await user.click(within(sheet).getByRole("button", { name: "Pink" })); // tap 1: grade
+    expect(fake.source.addProblem).not.toHaveBeenCalled();
+    await user.click(within(sheet).getByRole("button", { name: "Add pink problem" })); // tap 2: add
+    expect(fake.source.addProblem).toHaveBeenCalledWith({ sessionId: SID, gradeId: "bhive-pink", label: null });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(await screen.findByRole("article", { name: /^Pink/ })).toBeTruthy();
+  });
+
+  it("a dropped 409 shows the session-ended banner with a link Home", async () => {
+    const { fake } = await setup();
+    act(() => fake.emitDropped({ id: "a9", method: "POST", path: "/api/attempts" }, 409));
+    expect(await screen.findByText("This session has ended. Start a new one from Home.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to Home" }).getAttribute("href")).toBe("/home");
+  });
+
+  it("an ended session is read-only", async () => {
+    const d = detail({
+      session: { id: SID, gymId: "bhive", startedAt: NOW - 3_600_000, endedAt: NOW - 600_000 },
+      attempts: [{ id: "a1", sessionId: SID, problemId: "p1", startedAt: null, endedAt: NOW - 1_000_000, result: "fell" }],
+    });
+    const { card } = await setup(d);
+    expect(within(card).queryAllByRole("button")).toHaveLength(0);
+    expect(screen.getByText("This session has ended.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "New problem" })).toBeNull();
+  });
+});
