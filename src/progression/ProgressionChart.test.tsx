@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubMatchMedia } from "../test/setup";
-import { ProgressionChart, dashedOutline } from "./ProgressionChart";
+import { ProgressionChart, dashedOutline, flashEdge } from "./ProgressionChart";
 import type { ChartData } from "./toChartData";
 
 // jsdom has no canvas: stand in for Chart.js and record what the component asks of it.
@@ -36,7 +36,10 @@ const data: ChartData = {
   attempts: [9, 10, 8],
 };
 
-const TOKENS = { chalk: { "--flash": "#ffe14a", "--sent-bg": "#c8007a", "--purple": "#6a2bb0" }, night: { "--flash": "#ffe14b", "--sent-bg": "#d6007f", "--purple": "#b793f2" } };
+const TOKENS = {
+  chalk: { "--flash": "#ffe14a", "--flash-edge": "#9a7b00", "--sent-bg": "#c8007a", "--purple": "#6a2bb0" },
+  night: { "--flash": "#ffe14b", "--flash-edge": "#ffe14b", "--sent-bg": "#d6007f", "--purple": "#b793f2" },
+};
 
 /** Stand in for tokens.css: the chart must read its colours from the theme, never hard-code them. */
 function applyTheme(t: "chalk" | "night") {
@@ -84,6 +87,16 @@ describe("ProgressionChart", () => {
     expect(last().config.plugins.map((p: { id: string }) => p.id)).toContain("sendit-dashed-outline");
   });
 
+  it("edges flashed segments with the --flash-edge token, so yellow holds 3:1 on the Chalk card", () => {
+    render(<ProgressionChart data={data} theme="chalk" />);
+    expect(dataset("Flashed").edge).toEqual({ color: "#9a7b00" });
+    expect(dataset("Sent").edge).toBeUndefined();
+    expect(last().config.plugins.map((p: { id: string }) => p.id)).toContain("sendit-flash-edge");
+    applyTheme("night");
+    render(<ProgressionChart data={data} theme="night" />);
+    expect(dataset("Flashed").edge).toEqual({ color: "#ffe14b" });
+  });
+
   it("shows attempts in the tooltip", () => {
     render(<ProgressionChart data={data} theme="chalk" />);
     const footer = last().config.options.plugins.tooltip.callbacks.footer;
@@ -128,7 +141,7 @@ describe("ProgressionChart", () => {
 
   describe("dashed outline plugin", () => {
     /** A fake chart with one hollow dataset whose bars have the given pixel heights (base at y=200). */
-    function draw(heights: number[]) {
+    function draw(heights: number[], plugin = dashedOutline, ds: object = { dashed: { color: "#6a2bb0" } }) {
       const calls: string[] = [];
       const ctx = {
         save: () => calls.push("save"),
@@ -144,8 +157,8 @@ describe("ProgressionChart", () => {
         set lineWidth(v: number) { calls.push(`width ${v}`); },
       };
       const bars = heights.map((h, i) => ({ getProps: () => ({ x: 50 + i * 60, y: 200 - h, base: 200, width: 40 }) }));
-      const chart = { ctx, data: { datasets: [{ dashed: { color: "#6a2bb0" } }] }, getDatasetMeta: () => ({ hidden: false, data: bars }) };
-      (dashedOutline.afterDatasetsDraw as (c: unknown) => void)(chart);
+      const chart = { ctx, data: { datasets: [ds] }, getDatasetMeta: () => ({ hidden: false, data: bars }) };
+      (plugin.afterDatasetsDraw as (c: unknown) => void)(chart);
       return calls;
     }
 
@@ -165,6 +178,18 @@ describe("ProgressionChart", () => {
 
     it("draws nothing for a zero bar", () => {
       expect(draw([0]).filter((c) => c === "stroke")).toHaveLength(0);
+    });
+
+    it("flash edge: strokes a solid 1px edge inside each flashed segment, none on zero-height ones", () => {
+      const calls = draw([40, 0, 3], flashEdge, { edge: { color: "#9a7b00" } });
+      expect(calls).toContain("stroke #9a7b00");
+      expect(calls).toContain("width 1");
+      expect(calls.filter((c) => c.startsWith("dash") && c !== "dash ")).toHaveLength(0);
+      expect(calls.filter((c) => c === "stroke")).toHaveLength(2);
+    });
+
+    it("flash edge: draws nothing on a dataset without an edge", () => {
+      expect(draw([40], flashEdge, {}).filter((c) => c === "stroke")).toHaveLength(0);
     });
   });
 });

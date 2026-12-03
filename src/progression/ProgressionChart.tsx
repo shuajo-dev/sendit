@@ -12,12 +12,15 @@ declare module "chart.js" {
   interface BarControllerDatasetOptions {
     /** Draw this dataset as a dashed outline (see dashedOutline) instead of a fill. */
     dashed?: { color: string };
+    /** Stroke a solid 1px edge inside each bar (see flashEdge). */
+    edge?: { color: string };
   }
 }
 
 /** The theme's colours, read from tokens.css at draw time so the canvas follows the wall like the DOM does. */
 interface Tokens {
   flash: string;
+  flashEdge: string;
   sent: string;
   purple: string;
   ink: string;
@@ -34,6 +37,7 @@ function readTokens(el: Element): Tokens {
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
   return {
     flash: v("--flash", "#ffe14a"),
+    flashEdge: v("--flash-edge", "#9a7b00"),
     sent: v("--sent-bg", "#c8007a"),
     purple: v("--purple", "#6a2bb0"),
     ink: v("--ink", "#141414"),
@@ -104,6 +108,41 @@ export const dashedOutline: Plugin<"bar"> = {
   },
 };
 
+/**
+ * Flash yellow is about 1.3:1 on the Chalk card, under the 3:1 shapes need.
+ * This strokes a 1px edge just inside each segment of a dataset with `edge`
+ * (flashed), in --flash-edge. Per chart, like dashedOutline.
+ */
+export const flashEdge: Plugin<"bar"> = {
+  id: "sendit-flash-edge",
+  afterDatasetsDraw(chart) {
+    const { ctx } = chart;
+    chart.data.datasets.forEach((ds, i) => {
+      const color = ds.edge?.color;
+      const meta = chart.getDatasetMeta(i);
+      if (!color || meta.hidden) return;
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([]);
+      for (const bar of meta.data) {
+        const { x, y, base, width } = bar.getProps(["x", "y", "base", "width"], true) as { x: number; y: number; base: number; width: number };
+        const full = Math.abs(base - y);
+        if (full < 0.5) continue; // nothing flashed this session
+        const inset = SEGMENT_GAP + 0.5;
+        const h = Math.max(1, full - 2 * inset);
+        const left = x - width / 2 + inset;
+        const top = Math.min(y, base) + inset;
+        ctx.beginPath();
+        if (typeof ctx.roundRect === "function") ctx.roundRect(left, top, width - 2 * inset, h, RADIUS - 1);
+        else ctx.rect(left, top, width - 2 * inset, h);
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
+  },
+};
+
 function config(data: ChartData, t: Tokens): ChartConfiguration<"bar"> {
   const segment = { borderColor: t.surface, borderWidth: SEGMENT_GAP, borderRadius: RADIUS, borderSkipped: false as const };
   const most = Math.max(1, ...data.flashed.map((f, i) => f + data.sent[i]! + data.triedNotSent[i]!));
@@ -113,17 +152,17 @@ function config(data: ChartData, t: Tokens): ChartConfiguration<"bar"> {
       labels: data.labels,
       // Bottom to top: flashed (yellow fill), sent (magenta fill), tried-not-sent (purple dashed outline).
       datasets: [
-        { label: "Flashed", data: data.flashed, backgroundColor: t.flash, ...segment },
+        { label: "Flashed", data: data.flashed, backgroundColor: t.flash, ...segment, edge: { color: t.flashEdge } },
         { label: "Sent", data: data.sent, backgroundColor: t.sent, ...segment },
         { label: "Tried, not sent", data: data.triedNotSent, backgroundColor: "transparent", ...segment, borderColor: "transparent", dashed: { color: t.purple } },
       ],
     },
-    plugins: [dashedOutline],
+    plugins: [flashEdge, dashedOutline],
     options: {
       responsive: true,
       maintainAspectRatio: false,
       animation: reducedMotion() ? false : { duration: 200, easing: "easeOutQuart" },
-      datasets: { bar: { categoryPercentage: 0.86, barPercentage: 0.92, maxBarThickness: 56 } },
+      datasets: { bar: { categoryPercentage: 0.86, barPercentage: 0.92, maxBarThickness: 96 } },
       interaction: { mode: "index", intersect: false },
       layout: { padding: { top: 4 } },
       scales: {

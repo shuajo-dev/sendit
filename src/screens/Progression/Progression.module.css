@@ -170,6 +170,7 @@
 
 .swFlash {
   background: var(--flash);
+  box-shadow: inset 0 0 0 1px var(--flash-edge);
 }
 
 .swSent {
