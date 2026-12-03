@@ -5,7 +5,7 @@
   "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   "routes": [{ "pattern": "sendit.shuajo.dev", "custom_domain": true }],
   "d1_databases": [{ "binding": "DB", "database_name": "sendit", "database_id": "73f2b6aa-0a57-4e85-bac8-849f3fa311ed", "migrations_dir": "migrations" }],
-  "triggers": { "crons": ["0 20 * * 0"] },
+  "triggers": { "crons": ["0 20 * * SUN"] },
   // Keep variables set in the dashboard (ALLOWED_EMAILS is edited there as plain text) when deploying.
   "keep_vars": true,
   "vars": { "GOOGLE_REDIRECT_URI": "https://sendit.shuajo.dev/api/auth/google/callback" }
