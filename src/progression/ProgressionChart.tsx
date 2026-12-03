@@ -63,7 +63,7 @@ const RADIUS = 4;
  * this plugin strokes a dashed rounded outline where each bar sits. It is
  * passed in this chart's config, not registered globally.
  */
-const dashedOutline: Plugin<"bar"> = {
+export const dashedOutline: Plugin<"bar"> = {
   id: "sendit-dashed-outline",
   afterDatasetsDraw(chart) {
     const { ctx } = chart;
@@ -79,10 +79,21 @@ const dashedOutline: Plugin<"bar"> = {
       for (const bar of meta.data) {
         const { x, y, base, width } = bar.getProps(["x", "y", "base", "width"], true) as { x: number; y: number; base: number; width: number };
         const inset = SEGMENT_GAP + 1;
-        const h = Math.abs(base - y) - 2 * inset;
-        if (h < 2) continue;
+        const full = Math.abs(base - y);
+        if (full < 0.5) continue; // a zero: nothing tried-not-sent this session
+        const h = full - 2 * inset;
         const left = x - width / 2 + inset;
         const top = Math.min(y, base) + inset;
+        if (h < 2) {
+          // Too short for an outline (a 1 on a tall axis): a solid 2px stub at the segment's top, so it never vanishes.
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(left, Math.min(y, base) + 1);
+          ctx.lineTo(x + width / 2 - inset, Math.min(y, base) + 1);
+          ctx.stroke();
+          ctx.setLineDash([4, 3]);
+          continue;
+        }
         ctx.beginPath();
         if (typeof ctx.roundRect === "function") ctx.roundRect(left, top, width - 2 * inset, h, RADIUS - 1);
         else ctx.rect(left, top, width - 2 * inset, h);

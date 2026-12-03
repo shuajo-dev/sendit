@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubMatchMedia } from "../test/setup";
-import { ProgressionChart } from "./ProgressionChart";
+import { ProgressionChart, dashedOutline } from "./ProgressionChart";
 import type { ChartData } from "./toChartData";
 
 // jsdom has no canvas: stand in for Chart.js and record what the component asks of it.
@@ -29,6 +29,7 @@ vi.mock("chart.js", () => {
 
 const data: ChartData = {
   labels: ["Nov 2", "Nov 9", "Nov 16"],
+  startedAt: [Date.UTC(2026, 10, 2, 12), Date.UTC(2026, 10, 9, 12), Date.UTC(2026, 10, 16, 12)],
   flashed: [2, 1, 0],
   sent: [4, 3, 1],
   triedNotSent: [1, 2, 3],
@@ -123,5 +124,47 @@ describe("ProgressionChart", () => {
     stubMatchMedia(false);
     render(<ProgressionChart data={data} theme="chalk" />);
     expect(last().config.options.animation).toMatchObject({ duration: 200 });
+  });
+
+  describe("dashed outline plugin", () => {
+    /** A fake chart with one hollow dataset whose bars have the given pixel heights (base at y=200). */
+    function draw(heights: number[]) {
+      const calls: string[] = [];
+      const ctx = {
+        save: () => calls.push("save"),
+        restore: () => calls.push("restore"),
+        setLineDash: (d: number[]) => calls.push(`dash ${d.join(",")}`),
+        beginPath: () => calls.push("path"),
+        roundRect: (x: number, y: number, w: number, h: number) => calls.push(`roundRect ${x},${y},${w},${h}`),
+        rect: (x: number, y: number, w: number, h: number) => calls.push(`rect ${x},${y},${w},${h}`),
+        moveTo: (x: number, y: number) => calls.push(`moveTo ${x},${y}`),
+        lineTo: (x: number, y: number) => calls.push(`lineTo ${x},${y}`),
+        stroke: () => calls.push("stroke"),
+        set strokeStyle(v: string) { calls.push(`stroke ${v}`); },
+        set lineWidth(v: number) { calls.push(`width ${v}`); },
+      };
+      const bars = heights.map((h, i) => ({ getProps: () => ({ x: 50 + i * 60, y: 200 - h, base: 200, width: 40 }) }));
+      const chart = { ctx, data: { datasets: [{ dashed: { color: "#6a2bb0" } }] }, getDatasetMeta: () => ({ hidden: false, data: bars }) };
+      (dashedOutline.afterDatasetsDraw as (c: unknown) => void)(chart);
+      return calls;
+    }
+
+    it("outlines a tall enough bar as a dashed rounded rectangle", () => {
+      const calls = draw([40]);
+      expect(calls).toContain("dash 4,3");
+      expect(calls.some((c) => c.startsWith("roundRect"))).toBe(true);
+    });
+
+    it("draws a small tried-not-sent segment as a solid stub at its top, so it never vanishes", () => {
+      const calls = draw([4]);
+      expect(calls.some((c) => c.startsWith("roundRect"))).toBe(false);
+      expect(calls).toContain("moveTo 32.5,197");
+      expect(calls).toContain("lineTo 67.5,197");
+      expect(calls.filter((c) => c === "stroke")).toHaveLength(1);
+    });
+
+    it("draws nothing for a zero bar", () => {
+      expect(draw([0]).filter((c) => c === "stroke")).toHaveLength(0);
+    });
   });
 });

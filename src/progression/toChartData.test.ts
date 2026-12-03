@@ -35,11 +35,18 @@ describe("toChartData", () => {
   it("maps the Task 7 fixture rows to one column per session, labelled by local day", () => {
     expect(toChartData(fixture, BLUE)).toEqual({
       labels: ["Nov 9", "Nov 10", "Nov 11"],
+      startedAt: [T0, T0 + DAY, T0 + 2 * DAY],
       flashed: [1, 0, 1],
       sent: [0, 1, 1],
       triedNotSent: [1, 0, 0],
       attempts: [3, 1, 2],
     });
+  });
+
+  it("labels by the day in the climber's zone, not UTC (tests run in Asia/Manila)", () => {
+    expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe("Asia/Manila");
+    const late = Date.UTC(2026, 10, 22, 23, 30); // Nov 22, 23:30 UTC is Nov 23, 07:30 in Manila
+    expect(toChartData([{ ...fixture[0]!, startedAt: late }], BLUE).labels).toEqual(["Nov 23"]);
   });
 
   it("keeps only the chosen grade and skips sessions without it", () => {
@@ -57,7 +64,7 @@ describe("toChartData", () => {
   });
 
   it("is empty for a grade with no rows", () => {
-    expect(toChartData(fixture, RED)).toEqual({ labels: [], flashed: [], sent: [], triedNotSent: [], attempts: [] });
+    expect(toChartData(fixture, RED)).toEqual({ labels: [], startedAt: [], flashed: [], sent: [], triedNotSent: [], attempts: [] });
   });
 
   it("sendSeries adds flashed and sent per session", () => {

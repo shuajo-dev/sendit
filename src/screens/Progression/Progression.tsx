@@ -11,10 +11,11 @@ import { gradeHeadline, gradeNoun, sortGrades } from "../../progression/grades";
 import { ProgressionChart } from "../../progression/ProgressionChart";
 import { TREND_MIN_SESSIONS, sendSeries, toChartData, trendNote } from "../../progression/toChartData";
 import type { ChartData } from "../../progression/toChartData";
+import { formatTime } from "../../session/format";
 import { HomeLink } from "../LiveSession/LiveSession";
 import styles from "./Progression.module.css";
+import { LOAD_ERROR } from "./ProgressionUnavailable";
 
-const LOAD_ERROR = "Couldn't load your progression. Check your connection and try again.";
 
 type Base = { status: "loading" } | { status: "error" } | { status: "ready"; gyms: Gym[]; recent: ClimbSession[] };
 type Rows = { gymId: string; status: "loading" | "error" | "ready"; rows: ProgressionRow[] };
@@ -212,7 +213,9 @@ function GradeChart({ gym, grade, data, theme }: { gym: Gym; grade: Grade; data:
             <tbody>
               {data.labels.map((label, i) => (
                 <tr key={i}>
-                  <th scope="row">{label}</th>
+                  <th scope="row">
+                    {label}, {formatTime(data.startedAt[i]!)}
+                  </th>
                   <td>{data.flashed[i]}</td>
                   <td>{data.sent[i]}</td>
                   <td>{data.triedNotSent[i]}</td>

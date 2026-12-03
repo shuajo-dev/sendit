@@ -58,6 +58,23 @@ describe("defaultGradeId", () => {
     expect(defaultGradeId(rows, BHIVE.grades)).toBe("bhive-red");
   });
 
+  it("prefers a grade whose sends are slumping: the demo opens on its blue slump", () => {
+    // Demo-like: blue sends 6, 5, 4, 2, 1 over five sessions; yellow has more problems in the latest one.
+    const blue = [6, 5, 4, 2, 1].map((n, i) => row(`s${i}`, T + i * DAY, "bhive-blue", 0, n, 1));
+    const yellow = [1, 1, 2, 1, 3].map((n, i) => row(`s${i}`, T + i * DAY, "bhive-yellow", 1, n, 1));
+    expect(defaultGradeId([...blue, ...yellow], BHIVE.grades)).toBe("bhive-blue");
+  });
+
+  it("with several slumps, picks the one logged most recently", () => {
+    const red = [4, 3, 2, 1].map((n, i) => row(`s${i}`, T + i * DAY, "bhive-red", 0, n));
+    const blue = [4, 3, 2, 1].map((n, i) => row(`s${i}`, T + i * DAY, "bhive-blue", 0, n));
+    const lastRedOnly = row("s4", T + 4 * DAY, "bhive-red", 0, 0, 1);
+    // Red's slump runs on: 4, 3, 2, 1, 0. Red was logged in the latest session, blue was not.
+    expect(defaultGradeId([...red, ...blue, lastRedOnly], BHIVE.grades)).toBe("bhive-red");
+    // Without that last session both slump in s3; the current rule breaks the tie (blue is harder).
+    expect(defaultGradeId([...red, ...blue], BHIVE.grades)).toBe("bhive-blue");
+  });
+
   it("is null with no rows", () => {
     expect(defaultGradeId([], BHIVE.grades)).toBeNull();
   });

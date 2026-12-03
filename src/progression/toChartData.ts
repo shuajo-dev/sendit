@@ -4,6 +4,8 @@ import { formatShortDay } from "../session/format";
 /** One column per session, oldest first. Each array lines up with `labels`. */
 export interface ChartData {
   labels: string[];
+  /** Each session's start, for the table's row headers (two sessions can share a day label). */
+  startedAt: number[];
   flashed: number[];
   sent: number[];
   triedNotSent: number[];
@@ -23,6 +25,7 @@ export function toChartData(rows: ProgressionRow[], gradeId: string, sessions = 
     .slice(-sessions);
   return {
     labels: picked.map((r) => formatShortDay(r.startedAt)),
+    startedAt: picked.map((r) => r.startedAt),
     flashed: picked.map((r) => r.flashed),
     sent: picked.map((r) => r.sent),
     triedNotSent: picked.map((r) => r.triedNotSent),

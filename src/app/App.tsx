@@ -9,6 +9,8 @@ import { InviteOnly } from "../screens/InviteOnly/InviteOnly";
 import { Landing } from "../screens/Landing/Landing";
 import { LiveSession } from "../screens/LiveSession/LiveSession";
 import { Practice } from "../screens/Practice/Practice";
+import { ProgressionUnavailable } from "../screens/Progression/ProgressionUnavailable";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { isProtected, navigate, parseRoute, useRoute } from "./router";
 
 // Progression carries Chart.js; load it only when someone opens it, so Landing and the live screen stay light.
@@ -87,9 +89,12 @@ export function App({ source: injected }: { source?: LogSource } = {}) {
       return <LiveSession key={route.id} source={source()} sessionId={route.id} />;
     case "progression":
       return (
-        <Suspense fallback={<Boot />}>
-          <Progression source={source()} gymId={route.gymId} />
-        </Suspense>
+        // A failed chunk (offline, or gone after a deploy) shows the screen's error, not a blank app.
+        <ErrorBoundary fallback={<ProgressionUnavailable />}>
+          <Suspense fallback={<Boot />}>
+            <Progression source={source()} gymId={route.gymId} />
+          </Suspense>
+        </ErrorBoundary>
       );
   }
 }

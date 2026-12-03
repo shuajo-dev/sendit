@@ -101,7 +101,7 @@ describe("Progression", () => {
     const body = within(table).getAllByRole("row").slice(1);
     expect(body).toHaveLength(6);
     expect(within(body[0]!).getAllByRole("cell").map((td) => td.textContent)).toEqual(["2", "4", "3", "11"]);
-    expect(within(body[0]!).getByRole("rowheader").textContent).toBe("Oct 19");
+    expect(within(body[0]!).getByRole("rowheader").textContent).toBe("Oct 19, 8:00 PM");
     expect(table.closest(".sr-only")).not.toBeNull();
   });
 
@@ -124,6 +124,41 @@ describe("Progression", () => {
     expect(fake.source.progression).toHaveBeenCalledWith("boulderworld");
   });
 
+  it("an unknown gym in the route falls back to the default gym", async () => {
+    const { fake } = setup({ recent: [ended("r", "goodclimbs", T)], progression: { goodclimbs: rows("goodclimbs-v3", [[0, 2, 1]]) } }, "unknown");
+    expect(await screen.findByRole("img", { name: /V3 at Goodclimbs/ })).toBeTruthy();
+    expect(fake.source.progression).toHaveBeenCalledWith("goodclimbs");
+    expect(fake.source.progression).not.toHaveBeenCalledWith("unknown");
+  });
+
+  it("a slow answer for the previous gym never replaces the newer gym's chart", async () => {
+    const fake = fakeLogSource();
+    const pending = new Map<string, (r: ProgressionRow[]) => void>();
+    fake.source.progression.mockImplementation((g: string) => new Promise<ProgressionRow[]>((resolve) => pending.set(g, resolve)));
+    const { rerender } = render(<Progression source={fake.source} gymId="bhive" />);
+    await waitFor(() => expect(pending.has("bhive")).toBe(true));
+    rerender(<Progression source={fake.source} gymId="goodclimbs" />);
+    await waitFor(() => expect(pending.has("goodclimbs")).toBe(true));
+    pending.get("goodclimbs")!(rows("goodclimbs-v3", [[0, 2, 1]]));
+    expect(await screen.findByRole("img", { name: /V3 at Goodclimbs/ })).toBeTruthy();
+    pending.get("bhive")!(SLUMP);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(screen.getByRole("img", { name: /V3 at Goodclimbs/ })).toBeTruthy();
+    expect(screen.queryByRole("img", { name: /at BHive/ })).toBeNull();
+    expect((screen.getByRole("combobox", { name: "Gym" }) as HTMLSelectElement).value).toBe("goodclimbs");
+  });
+
+  it("two sessions on one day get distinct row headers in the table: day and start time", async () => {
+    const day = Date.UTC(2026, 10, 23, 2); // 10:00 AM in Manila
+    const two: ProgressionRow[] = [
+      { sessionId: "a", startedAt: day, gradeId: "bhive-blue", flashed: 1, sent: 0, triedNotSent: 0, attempts: 1 },
+      { sessionId: "b", startedAt: day + 8 * 3_600_000 + 40 * 60_000, gradeId: "bhive-blue", flashed: 0, sent: 1, triedNotSent: 0, attempts: 2 },
+    ];
+    setup({ progression: { bhive: two } });
+    const table = await screen.findByRole("table", { name: /Blue at BHive/ });
+    expect(within(table).getAllByRole("rowheader").map((th) => th.textContent)).toEqual(["Nov 23, 10:00 AM", "Nov 23, 6:40 PM"]);
+  });
+
   it("switching gym replaces the URL with /progression/<gym>", async () => {
     const { user } = setup({ progression: { bhive: SLUMP } });
     await screen.findByRole("img", { name: /Blue at BHive/ });
@@ -134,9 +169,16 @@ describe("Progression", () => {
     expect(push).not.toHaveBeenCalled();
   });
 
-  it("defaults the grade to the most recently logged one at the gym", async () => {
+  it("defaults the grade to a slumping one, even when another was logged later", async () => {
+    setup({ progression: { bhive: [...SLUMP, ...rows("bhive-pink", [[0, 1, 1]], 6)] } });
+    expect(await screen.findByRole("region", { name: "Slump" })).toBeTruthy();
+    expect((screen.getByRole("radio", { name: "Blue" }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("with no slump, defaults the grade to the most recently logged one at the gym", async () => {
+    const steady = rows("bhive-blue", [[1, 5, 0], [0, 4, 0], [2, 4, 0], [0, 5, 0]]);
     const later = rows("bhive-pink", [[0, 1, 1]], 6);
-    setup({ progression: { bhive: [...SLUMP, ...later] } });
+    setup({ progression: { bhive: [...steady, ...later] } });
     expect(await screen.findByRole("img", { name: /Pink at BHive/ })).toBeTruthy();
     const pink = screen.getByRole("radio", { name: "Pink" }) as HTMLInputElement;
     expect(pink.checked).toBe(true);
