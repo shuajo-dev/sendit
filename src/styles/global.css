@@ -129,7 +129,7 @@ a {
 }
 
 /* Desktop: the wall photo behind the card, held still while the card scrolls. */
-@media (min-width: 700px) and (min-height: 760px) {
+@media (min-width: 700px) and (min-height: 500px) {
   body {
     background:
       linear-gradient(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.35)),

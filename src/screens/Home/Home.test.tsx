@@ -185,6 +185,8 @@ describe("Home", () => {
     setup(demo);
     const who = screen.getByText(/Signed in as/);
     expect(within(who).getByText("Sample data")).toBeTruthy();
+    // A real space, so screen readers and copy/paste don't run the name into the pill.
+    expect(who.textContent).toBe("Signed in as Demo climber Sample data");
     expect(screen.queryByText(/generated sessions/)).toBeNull();
   });
 

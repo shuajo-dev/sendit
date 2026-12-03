@@ -20,8 +20,9 @@
 /* Demo only: a small pill beside the name. */
 .tag {
   display: inline-block;
-  margin-left: var(--space-2);
+  margin-left: var(--space-1);
   vertical-align: 1px;
+  white-space: nowrap;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
   background: var(--ink);

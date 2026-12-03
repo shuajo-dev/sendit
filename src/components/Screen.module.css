@@ -12,8 +12,9 @@
    border. The inner line is the border; the band and outer line are spread
    shadows, which follow the radius so both curves stay concentric. The card
    grows with its content and the page scrolls. overflow: clip (not hidden)
-   rounds the corners without breaking sticky footers. */
-@media (min-width: 700px) and (min-height: 760px) {
+   rounds the corners without breaking sticky footers. The 500px height
+   floor keeps phones turned sideways on the phone layout. */
+@media (min-width: 700px) and (min-height: 500px) {
   .screen {
     --frame-gap: clamp(24px, 5vh, 48px);
     --bezel: 10px;

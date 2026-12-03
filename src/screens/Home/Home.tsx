@@ -152,7 +152,12 @@ export function Home({
       <main className={styles.main}>
         <p className={styles.who}>
           Signed in as <strong>{me.name}</strong>
-          {me.isDemo ? <span className={styles.tag}>Sample data</span> : null}
+          {me.isDemo ? (
+            <>
+              {" "}
+              <span className={styles.tag}>Sample data</span>
+            </>
+          ) : null}
         </p>
 
         {load.status === "loading" ? (
