@@ -16,14 +16,12 @@ type Auth = { status: "loading" } | { status: "anon" } | { status: "error" } | {
 /** What GET /api/me told us: a user, no session (401), or nothing usable. */
 type MeOutcome = "signedIn" | "anon" | "error";
 
-/** The signed-in log. Tests pass a fake; `kick` resumes queued writes after sign-in. */
-type AppSource = LogSource & { kick?: () => void };
-
-export function App({ source: injected }: { source?: AppSource } = {}) {
+/** `source` is the signed-in log; tests pass a fake. */
+export function App({ source: injected }: { source?: LogSource } = {}) {
   const route = useRoute();
   const [auth, setAuth] = useState<Auth>({ status: "loading" });
   // Created on first signed-in use, so a restored queue never sends before /api/me says who we are.
-  const source = useCallback((): AppSource => injected ?? apiLogSource(), [injected]);
+  const source = useCallback((): LogSource => injected ?? apiLogSource(), [injected]);
 
   // Only a 401 means "signed out". A 500 or a network drop is an error, never
   // a reason to show Landing; the caller decides how to surface it.
@@ -31,7 +29,7 @@ export function App({ source: injected }: { source?: AppSource } = {}) {
     try {
       setAuth({ status: "authed", me: await api<Me>("GET", "/api/me") });
       // Signed in (again): writes paused by a 401 can go now.
-      source().kick?.();
+      source().kick();
       return "signedIn";
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {

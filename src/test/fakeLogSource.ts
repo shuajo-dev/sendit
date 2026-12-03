@@ -40,10 +40,12 @@ let seq = 0;
 const id = (p: string) => `${p}-${++seq}`;
 
 /** In-memory LogSource for screen tests. Every method is a spy; drops are emitted by hand. */
-export function fakeLogSource(init: { detail?: SessionDetail; open?: ClimbSession | null; recent?: ClimbSession[]; projects?: OpenProject[]; gyms?: Gym[] } = {}) {
+export function fakeLogSource(init: { detail?: SessionDetail; open?: ClimbSession | null; recent?: ClimbSession[]; projects?: OpenProject[]; gyms?: Gym[]; pending?: number } = {}) {
   const pendingCbs = new Set<(n: number) => void>();
   const droppedCbs = new Set<(op: QueuedOp, status: number) => void>();
   let detail = init.detail;
+  let pending = init.pending ?? 0;
+  let idleWaiters: (() => void)[] = [];
 
   const source = {
     gyms: vi.fn(async () => init.gyms ?? ALL_GYMS),
@@ -61,7 +63,9 @@ export function fakeLogSource(init: { detail?: SessionDetail; open?: ClimbSessio
     })),
     logAttempt: vi.fn(async (a: Omit<Attempt, "id">): Promise<Attempt> => ({ ...a, id: id("a") })),
     undoAttempt: vi.fn(async () => undefined),
-    pendingCount: vi.fn(() => 0),
+    pendingCount: vi.fn(() => pending),
+    whenIdle: vi.fn(() => (pending === 0 ? Promise.resolve() : new Promise<void>((r) => idleWaiters.push(r)))),
+    kick: vi.fn(),
     onPendingChange: vi.fn((cb: (n: number) => void) => {
       pendingCbs.add(cb);
       return () => void pendingCbs.delete(cb);
@@ -76,6 +80,15 @@ export function fakeLogSource(init: { detail?: SessionDetail; open?: ClimbSessio
     source,
     setDetail: (d: SessionDetail) => void (detail = d),
     emitPending: (n: number) => pendingCbs.forEach((cb) => cb(n)),
+    /** Move the fake queue to `n` ops; at 0, everything awaiting whenIdle() resolves. */
+    setPending: (n: number) => {
+      pending = n;
+      pendingCbs.forEach((cb) => cb(n));
+      if (n === 0) {
+        idleWaiters.forEach((r) => r());
+        idleWaiters = [];
+      }
+    },
     emitDropped: (op: QueuedOp, status: number) => droppedCbs.forEach((cb) => cb(op, status)),
   };
 }

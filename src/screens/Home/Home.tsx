@@ -12,6 +12,9 @@ import styles from "./Home.module.css";
 
 const RECENT_MAX = 5;
 const START_ERROR = "Couldn't start the session. Check your connection and try again.";
+const UNSAVED_ERROR = "Some changes from your last session haven't saved yet. Check your connection and try again.";
+/** How long Start waits for queued writes before giving up. */
+export const DRAIN_TIMEOUT_MS = 10_000;
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; gyms: Gym[]; open: ClimbSession | null; recent: ClimbSession[] };
 
@@ -31,13 +34,28 @@ function scaleText(gym: Gym): string {
  * The launch pad: resume the open session, or pick a gym and start one; look
  * back at recent sessions; go to Progression. Starting is sent straight to the
  * server (not queued), so a failure shows here and the climber can retry.
+ * Because a new session ends the open one on the server, Start first waits for
+ * queued writes to reach it: otherwise they would arrive after the old session
+ * closed and be refused (409) with nobody left on screen to hear about it.
  * The demo account is read-only: it sees its sample sessions but no Start.
  */
-export function Home({ me, source, onSignedOut }: { me: Me; source: LogSource; onSignedOut?: () => void }) {
+export function Home({
+  me,
+  source,
+  onSignedOut,
+  drainTimeoutMs = DRAIN_TIMEOUT_MS,
+}: {
+  me: Me;
+  source: LogSource;
+  onSignedOut?: () => void;
+  drainTimeoutMs?: number;
+}) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [gymId, setGymId] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
+  /** Writes still queued while Start waits for them; null when not waiting. */
+  const [saving, setSaving] = useState<number | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const startTitle = useId();
   const recentTitle = useId();
@@ -57,10 +75,32 @@ export function Home({ me, source, onSignedOut }: { me: Me; source: LogSource; o
     void fetchHome();
   }, [fetchHome]);
 
+  useEffect(() => source.onPendingChange((n) => setSaving((s) => (s === null ? null : n))), [source]);
+
+  /** True once the queue is empty, false if it is still busy after the timeout. */
+  async function drained(): Promise<boolean> {
+    if (source.pendingCount() === 0) return true;
+    setSaving(source.pendingCount());
+    source.kick();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<false>((resolve) => (timer = setTimeout(() => resolve(false), drainTimeoutMs)));
+    try {
+      return await Promise.race([source.whenIdle().then(() => true as const), timeout]);
+    } finally {
+      clearTimeout(timer);
+      setSaving(null);
+    }
+  }
+
   async function start() {
     if (!gymId || starting) return;
     setStarting(true);
     setStartError(null);
+    if (!(await drained())) {
+      setStartError(UNSAVED_ERROR);
+      setStarting(false);
+      return;
+    }
     try {
       const s = await source.startSession(gymId);
       navigate(`/session/${encodeURIComponent(s.id)}`);
@@ -138,6 +178,11 @@ export function Home({ me, source, onSignedOut }: { me: Me; source: LogSource; o
               ))}
             </div>
             {ready.open ? <p className={styles.note}>Starting a new session ends the one in progress.</p> : null}
+            {saving !== null ? (
+              <p className={styles.note} role="status">
+                Saving <span className="num">{saving}</span> {saving === 1 ? "change" : "changes"}…
+              </p>
+            ) : null}
             {startError ? (
               <p className={styles.error} role="alert">
                 {startError}

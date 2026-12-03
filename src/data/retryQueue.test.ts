@@ -169,4 +169,55 @@ describe("RetryQueue", () => {
     await flush();
     expect(sizes).toEqual([1, 0]);
   });
+
+  it("whenIdle resolves at once when the queue is empty", async () => {
+    const q = new RetryQueue(async () => ({ status: 201 }), null, vi.fn());
+    await expect(q.whenIdle()).resolves.toBeUndefined();
+  });
+
+  it("whenIdle resolves after the last op is sent or dropped, not before", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const send = vi
+      .fn<(op: QueuedOp) => Promise<{ status: number }>>()
+      .mockImplementationOnce(async () => { await gate; return { status: 201 }; })
+      .mockResolvedValueOnce({ status: 409 });
+    const q = new RetryQueue(send, null, vi.fn());
+    q.enqueue(op("a1"));
+    q.enqueue(op("a2"));
+    let idle = false;
+    void q.whenIdle().then(() => (idle = true));
+    await flush();
+    expect(idle).toBe(false);
+    release();
+    await flush();
+    await flush();
+    expect(q.size()).toBe(0);
+    expect(idle).toBe(true);
+  });
+
+  it("whenIdle stays pending while the head is failing", async () => {
+    const q = new RetryQueue(async () => ({ status: 503 }), null, vi.fn());
+    q.enqueue(op("a1"));
+    let idle = false;
+    void q.whenIdle().then(() => (idle = true));
+    await flush();
+    expect(idle).toBe(false);
+  });
+
+  it("a throwing listener cannot stall the queue", async () => {
+    const send = vi.fn<(op: QueuedOp) => Promise<{ status: number }>>().mockResolvedValueOnce({ status: 409 }).mockResolvedValue({ status: 201 });
+    const q = new RetryQueue(send, null, vi.fn());
+    q.onChange(() => { throw new Error("bad change listener"); });
+    q.onDropped(() => { throw new Error("bad drop listener"); });
+    const later = vi.fn();
+    q.onDropped(later);
+    q.enqueue(op("a1"));
+    q.enqueue(op("a2"));
+    await flush();
+    await flush();
+    expect(later).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(q.size()).toBe(0);
+  });
 });

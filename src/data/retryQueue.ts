@@ -20,6 +20,15 @@ const isOp = (v: unknown): v is QueuedOp => {
   );
 };
 
+/** Run a listener; one that throws must not stall the pump or skip the others. */
+function safely(fn: () => void): void {
+  try {
+    fn();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 /**
  * Writes waiting for the server, sent strictly in order, one at a time.
  *
@@ -44,6 +53,7 @@ export class RetryQueue {
   private generation = 0;
   private readonly changeCbs = new Set<(n: number) => void>();
   private readonly droppedCbs = new Set<(op: QueuedOp, status: number) => void>();
+  private idleWaiters: (() => void)[] = [];
 
   constructor(
     private readonly send: Send,
@@ -67,6 +77,16 @@ export class RetryQueue {
   /** A snapshot of the ops not yet confirmed by the server, oldest first. */
   pending(): readonly QueuedOp[] {
     return [...this.ops];
+  }
+
+  /**
+   * Resolves once every op queued so far has been sent or dropped (at once if
+   * the queue is empty). Stays pending while the head is failing or paused;
+   * callers that cannot wait forever race it against their own timeout.
+   */
+  whenIdle(): Promise<void> {
+    if (this.ops.length === 0) return Promise.resolve();
+    return new Promise((resolve) => this.idleWaiters.push(resolve));
   }
 
   /** Retry now (back online, signed in again) instead of waiting out a backoff or a pause. */
@@ -106,7 +126,7 @@ export class RetryQueue {
         } else if (status !== null && PERMANENT.has(status)) {
           this.remove(op);
           this.failures = 0;
-          this.droppedCbs.forEach((cb) => cb(op, status));
+          this.droppedCbs.forEach((cb) => safely(() => cb(op, status)));
         } else if (status === 401) {
           // Signed out: keep the op, wait for kick() after sign-in.
           this.waiting = true;
@@ -144,7 +164,12 @@ export class RetryQueue {
   private changed(): void {
     this.persist();
     const n = this.ops.length;
-    this.changeCbs.forEach((cb) => cb(n));
+    this.changeCbs.forEach((cb) => safely(() => cb(n)));
+    if (n === 0) {
+      const waiters = this.idleWaiters;
+      this.idleWaiters = [];
+      waiters.forEach((resolve) => resolve());
+    }
   }
 
   private restore(): QueuedOp[] {

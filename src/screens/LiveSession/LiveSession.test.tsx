@@ -92,4 +92,28 @@ describe("LiveSession", () => {
     expect(within(card).getByText("Not tried")).toBeTruthy();
     expect(within(card).queryByText("Not tried yet")).toBeNull();
   });
+
+  it("an on-wall entry left by an earlier session does not show as on the wall, and is cleared", async () => {
+    localStorage.setItem("sendit_onwall", JSON.stringify({ p1: { sessionId: "old-session", t: NOW - 60_000 } }));
+    const { card } = await setup();
+    expect(within(card).getByRole("button", { name: "Start" })).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem("sendit_onwall")!)).toEqual({});
+  });
+
+  it("a Start moment from before the session began is logged as startedAt: null", async () => {
+    const d = detail();
+    localStorage.setItem("sendit_onwall", JSON.stringify({ p1: { sessionId: SID, t: d.session.startedAt - 60_000 } }));
+    const { fake, user, card } = await setup(d);
+    // The entry belongs to this session, so the card is on the wall (no Start)...
+    expect(within(card).queryByRole("button", { name: "Start" })).toBeNull();
+    await user.click(within(card).getByRole("button", { name: "Sent" }));
+    // ...but its moment predates the session, so it is not trusted as the start.
+    expect(fake.source.logAttempt).toHaveBeenCalledWith(expect.objectContaining({ startedAt: null, result: "sent" }));
+  });
+
+  it("Start stores the moment for this session", async () => {
+    const { user, card } = await setup();
+    await user.click(within(card).getByRole("button", { name: "Start" }));
+    expect(JSON.parse(localStorage.getItem("sendit_onwall")!).p1).toEqual({ sessionId: SID, t: expect.any(Number) });
+  });
 });

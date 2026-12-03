@@ -28,6 +28,10 @@ export interface LogSource {
   logAttempt(a: Omit<Attempt, "id">): Promise<Attempt>;
   undoAttempt(id: string): Promise<void>;
   pendingCount(): number;
+  /** Resolves once every write queued so far has been sent or dropped. */
+  whenIdle(): Promise<void>;
+  /** Retry queued writes now (back online, signed in again) instead of waiting out a backoff or pause. */
+  kick(): void;
   onPendingChange(cb: (n: number) => void): () => void;
   /** A queued write the server refused for good (400/403/404/409). */
   onDropped(cb: (op: QueuedOp, status: number) => void): () => void;

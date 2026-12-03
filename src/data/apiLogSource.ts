@@ -4,11 +4,6 @@ import type { LogSource, QueuedOp } from "./LogSource";
 import { RetryQueue } from "./retryQueue";
 import type { Schedule } from "./retryQueue";
 
-export interface ApiLogSource extends LogSource {
-  /** Retry queued writes now (back online, signed in again). */
-  kick(): void;
-}
-
 interface Options {
   storage?: Storage | null;
   schedule?: Schedule;
@@ -30,7 +25,11 @@ async function send(op: QueuedOp): Promise<{ status: number }> {
     await api<unknown>(op.method, op.path, op.body);
     return { status: 200 };
   } catch (e) {
-    if (e instanceof ApiError && e.status !== 0) return { status: e.status };
+    if (e instanceof ApiError && e.status !== 0) {
+      // Undo of an attempt the server no longer has: the goal (it's gone) is met.
+      if (e.status === 404 && op.method === "DELETE" && op.path.startsWith("/api/attempts/")) return { status: 204 };
+      return { status: e.status };
+    }
     throw e;
   }
 }
@@ -52,7 +51,7 @@ const isEnd = (op: QueuedOp, id: string) => op.method === "PATCH" && op.path ===
  * return the row at once (optimistic). Starting a session is the exception: it
  * is sent right away, because the live screen needs the session on the server.
  */
-export function createApiLogSource(opts: Options = {}): ApiLogSource {
+export function createApiLogSource(opts: Options = {}): LogSource {
   const now = opts.now ?? Date.now;
   const uuid = opts.uuid ?? (() => crypto.randomUUID());
   const queue = new RetryQueue(send, opts.storage === undefined ? defaultStorage() : opts.storage, opts.schedule ?? ((fn, ms) => void setTimeout(fn, ms)));
@@ -92,7 +91,7 @@ export function createApiLogSource(opts: Options = {}): ApiLogSource {
     return { session, problems, attempts };
   }
 
-  const source: ApiLogSource = {
+  const source: LogSource = {
     gyms: () => api<Gym[]>("GET", "/api/gyms"),
 
     async openSession() {
@@ -149,6 +148,7 @@ export function createApiLogSource(opts: Options = {}): ApiLogSource {
     },
 
     pendingCount: () => queue.size(),
+    whenIdle: () => queue.whenIdle(),
     onPendingChange: (cb) => queue.onChange(cb),
     onDropped: (cb) => queue.onDropped(cb),
     kick: () => queue.kick(),
@@ -158,10 +158,10 @@ export function createApiLogSource(opts: Options = {}): ApiLogSource {
   return source;
 }
 
-let shared: ApiLogSource | null = null;
+let shared: LogSource | null = null;
 
 /** The app's one API log source (one queue per tab). */
-export function apiLogSource(): ApiLogSource {
+export function apiLogSource(): LogSource {
   shared ??= createApiLogSource();
   return shared;
 }

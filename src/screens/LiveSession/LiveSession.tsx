@@ -50,11 +50,11 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
       setLoad({ status: "ready", gym, detail });
       const walls: Record<string, number> = {};
       for (const p of detail.problems) {
-        const t = onWallStore.get(p.id);
+        const t = onWallStore.get(sessionId, p.id);
         if (t !== null) walls[p.id] = t;
       }
       for (const id of Object.keys(added.addedProjects(sessionId))) {
-        const t = onWallStore.get(id);
+        const t = onWallStore.get(sessionId, id);
         if (t !== null) walls[id] = t;
       }
       setOnWall(walls);
@@ -151,14 +151,15 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
 
   const start = (problemId: string) => {
     const t = Date.now();
-    onWallStore.start(problemId, t);
+    onWallStore.start(session.id, problemId, t);
     setOnWall((w) => ({ ...w, [problemId]: t }));
   };
 
   const log = async (problem: Problem, result: AttemptResult) => {
     const endedAt = Date.now();
     const since = onWall[problem.id] ?? null;
-    const startedAt = since === null ? null : Math.min(since, endedAt);
+    // A Start moment from before this session began can't be this attempt's start: log it as skipped.
+    const startedAt = since === null || since < session.startedAt ? null : Math.min(since, endedAt);
     onWallStore.clear(problem.id);
     setOnWall(({ [problem.id]: _, ...rest }) => rest);
     const attempt = await source.logAttempt({ sessionId: session.id, problemId: problem.id, startedAt, endedAt, result });
@@ -175,7 +176,7 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
     setDetail((d) => ({ ...d, attempts: d.attempts.filter((a) => a.id !== attempt.id) }));
     // Undo puts the card back where the tap found it: on the wall if Start was used.
     if (attempt.startedAt !== null) {
-      onWallStore.start(attempt.problemId, attempt.startedAt);
+      onWallStore.start(session.id, attempt.problemId, attempt.startedAt);
       setOnWall((w) => ({ ...w, [attempt.problemId]: attempt.startedAt! }));
     }
   };

@@ -91,4 +91,36 @@ describe("apiLogSource", () => {
     await flush();
     expect(dropped).toHaveBeenCalledWith(expect.objectContaining({ path: "/api/attempts" }), 409);
   });
+
+  it("a 404 on DELETE /api/attempts/:id counts as done (already gone), not a drop", async () => {
+    mockFetch({ [`DELETE /api/attempts/${S1}`]: { status: 404, body: { error: { code: "not_found", message: "Attempt not found" } } } });
+    const src = createApiLogSource({ storage: null, uuid: ids() });
+    const dropped = vi.fn();
+    src.onDropped(dropped);
+    await src.undoAttempt(S1);
+    await flush();
+    await flush();
+    expect(dropped).not.toHaveBeenCalled();
+    expect(src.pendingCount()).toBe(0);
+  });
+
+  it("a 404 elsewhere is still a drop", async () => {
+    mockFetch({ "POST /api/attempts": { status: 404, body: { error: { code: "not_found", message: "Session not found" } } } });
+    const src = createApiLogSource({ storage: null, uuid: ids() });
+    const dropped = vi.fn();
+    src.onDropped(dropped);
+    await src.logAttempt({ sessionId: S1, problemId: S1, startedAt: null, endedAt: 1, result: "fell" });
+    await flush();
+    await flush();
+    expect(dropped).toHaveBeenCalledWith(expect.objectContaining({ path: "/api/attempts" }), 404);
+  });
+
+  it("whenIdle waits for queued writes to reach the server", async () => {
+    mockFetch({ "POST /api/attempts": { status: 201, body: {} } });
+    const src = createApiLogSource({ storage: null, uuid: ids() });
+    await src.logAttempt({ sessionId: S1, problemId: S1, startedAt: null, endedAt: 1, result: "fell" });
+    expect(src.pendingCount()).toBe(1);
+    await src.whenIdle();
+    expect(src.pendingCount()).toBe(0);
+  });
 });

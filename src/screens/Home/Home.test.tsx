@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ClimbSession, Me } from "../../../shared/types";
@@ -57,6 +57,49 @@ describe("Home", () => {
     expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't start the session/);
     expect(window.location.pathname).toBe("/home");
     expect((screen.getByRole("button", { name: "Start session" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("with writes still queued, Start drains them first, then starts the session", async () => {
+    window.history.replaceState(null, "", "/home");
+    const { fake, user } = setup(me, { pending: 2 });
+    await screen.findByRole("radiogroup", { name: "Gym" });
+    await user.click(screen.getByRole("button", { name: "Start session" }));
+    expect(fake.source.kick).toHaveBeenCalled();
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Saving 2 changes…"));
+    expect((screen.getByRole("button", { name: "Start session" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(fake.source.startSession).not.toHaveBeenCalled();
+
+    act(() => fake.setPending(1));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Saving 1 change…"));
+    expect(fake.source.startSession).not.toHaveBeenCalled();
+
+    act(() => fake.setPending(0));
+    await waitFor(() => expect(fake.source.startSession).toHaveBeenCalledWith("bhive"));
+    const s = await fake.source.startSession.mock.results[0]!.value;
+    await waitFor(() => expect(window.location.pathname).toBe(`/session/${s.id}`));
+  });
+
+  it("if queued writes don't drain in time, Start does not start and says why", async () => {
+    window.history.replaceState(null, "", "/home");
+    const fake = fakeLogSource({ pending: 1 });
+    render(<Home me={me} source={fake.source} drainTimeoutMs={30} />);
+    const user = userEvent.setup();
+    await screen.findByRole("radiogroup", { name: "Gym" });
+    await user.click(screen.getByRole("button", { name: "Start session" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Some changes from your last session haven't saved yet. Check your connection and try again.",
+    );
+    expect(fake.source.startSession).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/home");
+    expect((screen.getByRole("button", { name: "Start session" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("with nothing queued, Start posts at once without waiting", async () => {
+    const { fake, user } = setup();
+    await screen.findByRole("radiogroup", { name: "Gym" });
+    await user.click(screen.getByRole("button", { name: "Start session" }));
+    expect(fake.source.startSession).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(/Saving/)).toBeNull();
   });
 
   it("offers Resume when a session is open", async () => {
