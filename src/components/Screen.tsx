@@ -7,12 +7,23 @@ export function Screen({ children, className }: { children: ReactNode; className
   return <div className={[styles.screen, className].filter(Boolean).join(" ")}>{children}</div>;
 }
 
-/** Top bar: a title on the left, the theme toggle on the right. */
-export function TopBar({ title, quiet }: { title: ReactNode; quiet?: boolean }) {
+/**
+ * Top bar: a title on the left, the theme toggle on the right. `lead` sits
+ * before the title (a back link), `extra` before the toggle (a session clock).
+ * `heading` renders the title as the page's h1.
+ */
+export function TopBar({ title, quiet, heading, lead, extra }: { title: ReactNode; quiet?: boolean; heading?: boolean; lead?: ReactNode; extra?: ReactNode }) {
+  const Title = heading ? "h1" : "div";
   return (
     <header className={styles.bar}>
-      <div className={quiet ? `${styles.title} ${styles.quiet}` : styles.title}>{title}</div>
-      <ThemeToggle />
+      <div className={styles.start}>
+        {lead}
+        <Title className={quiet ? `${styles.title} ${styles.quiet}` : styles.title}>{title}</Title>
+      </div>
+      <div className={styles.end}>
+        {extra}
+        <ThemeToggle />
+      </div>
     </header>
   );
 }

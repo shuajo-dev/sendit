@@ -110,7 +110,8 @@
   --live: #22c4f0;
   --fell-bg: #2a2b31;
   --fell-fg: #f2f1ec;
-  --fell-line: #2a2b31;
+  /* 3.81:1 on the card (WCAG 1.4.11): the Fell button reads as a control, not a patch. */
+  --fell-line: #75767e;
 
   --danger: #ff8a80;
   --focus: #4fd3fa;

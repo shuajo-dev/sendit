@@ -1,0 +1,98 @@
+/* A session card: flat surface, 1.5px line. The live card is raised by border alone. */
+.card {
+  padding: var(--space-3);
+  background: var(--surface);
+  border: var(--line-w) solid var(--line);
+  border-radius: var(--radius-card);
+  transition: border-color var(--dur-state) var(--ease-out);
+}
+
+.live {
+  /* Same outer size as a resting card: the extra 1px of border comes out of the padding. */
+  padding: calc(var(--space-3) - 1px);
+  border: var(--live-w) solid var(--live);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.pill {
+  flex: none;
+  align-self: center;
+  padding: var(--space-1) 9px;
+  border-radius: var(--radius-pill);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.flash {
+  background: var(--flash);
+  color: var(--flash-fg);
+}
+
+.sent {
+  background: var(--sent-bg);
+  color: var(--sent-fg);
+}
+
+.liveRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.timer {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--cyan);
+}
+
+.btns {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: 10px;
+}
+
+.btns > * {
+  flex: 1;
+}
+
+/* Skip-Start path: Start leads, Fell / Sent stay full height but narrow. */
+.btns > .grow {
+  flex: 1 1 auto;
+}
+
+.btns > .compact {
+  flex: 0 0 auto;
+  min-width: 72px;
+  padding-inline: var(--space-3);
+}

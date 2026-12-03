@@ -2,6 +2,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Me } from "../../shared/types";
+import { fakeLogSource } from "../test/fakeLogSource";
 import { mockFetch } from "../test/fetch";
 import { App } from "./App";
 
@@ -127,5 +128,36 @@ describe("App auth flow", () => {
     await userEvent.click(await screen.findByRole("button", { name: "Sign out" }));
     expect(await screen.findByRole("heading", { level: 1, name: "SendIt" })).toBeTruthy();
     expect(window.location.pathname).toBe("/");
+  });
+});
+
+describe("App screens", () => {
+  it("/session/:id renders the live session from the log source", async () => {
+    at("/session/s1");
+    mockFetch({ "GET /api/me": { status: 200, body: me } });
+    const fake = fakeLogSource({
+      detail: { session: { id: "s1", gymId: "bhive", startedAt: Date.now() - 60_000, endedAt: null }, problems: [], attempts: [] },
+    });
+    render(<App source={fake.source} />);
+    expect(await screen.findByRole("heading", { level: 1, name: "BHive" })).toBeTruthy();
+    expect(fake.source.getSession).toHaveBeenCalledWith("s1");
+  });
+
+  it("/home renders Home with the gym picker", async () => {
+    at("/home");
+    mockFetch({ "GET /api/me": { status: 200, body: me } });
+    const fake = fakeLogSource();
+    render(<App source={fake.source} />);
+    expect(await screen.findByRole("radiogroup", { name: "Gym" })).toBeTruthy();
+  });
+
+  it("a confirmed sign-in resumes the paused write queue", async () => {
+    at("/home");
+    mockFetch({ "GET /api/me": { status: 200, body: me } });
+    const fake = fakeLogSource();
+    const kick = vi.fn();
+    render(<App source={{ ...fake.source, kick }} />);
+    await screen.findByRole("radiogroup", { name: "Gym" });
+    expect(kick).toHaveBeenCalled();
   });
 });
