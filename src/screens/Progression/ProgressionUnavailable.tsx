@@ -14,7 +14,7 @@ export const LOAD_ERROR = "Couldn't load your progression. Check your connection
  */
 export function ProgressionUnavailable({ onRetry = reloadPage }: { onRetry?: () => void }) {
   return (
-    <Screen wide>
+    <Screen>
       <TopBar title="Progression" heading lead={<HomeLink />} />
       <main className={styles.main}>
         <p role="alert">{LOAD_ERROR}</p>

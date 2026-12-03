@@ -88,7 +88,7 @@ export function Progression({ source, gymId: routeGymId }: { source: LogSource; 
   }
 
   return (
-    <Screen wide>
+    <Screen>
       <TopBar title="Progression" heading lead={<HomeLink />} />
       <main className={styles.main}>
         {ready && gym ? (
