@@ -1,32 +1,109 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { expect, it, vi } from "vitest";
-import type { Me } from "../../../shared/types";
+import { describe, expect, it, vi } from "vitest";
+import type { ClimbSession, Me } from "../../../shared/types";
+import { fakeLogSource } from "../../test/fakeLogSource";
 import { mockFetch } from "../../test/fetch";
 import { Home } from "./Home";
 
 const me: Me = { id: "u1", email: "josh@example.com", name: "Josh", isDemo: false };
+const demo: Me = { id: "demo", email: "demo@sendit", name: "Demo climber", isDemo: true };
+const DAY = 86_400_000;
+const T = Date.UTC(2026, 10, 30, 10);
 
-it("shows the user's name and a theme toggle, without a sample-data note", () => {
-  render(<Home me={me} />);
-  expect(screen.getByText(/Josh/)).toBeTruthy();
-  expect(screen.getByRole("button", { name: /Switch to (Night|Chalk) wall/ })).toBeTruthy();
-  expect(screen.queryByText(/Sample data/)).toBeNull();
-});
+const ended = (id: string, gymId: string, startedAt: number): ClimbSession => ({ id, gymId, startedAt, endedAt: startedAt + 90 * 60_000 });
 
-it("labels demo data as sample data", () => {
-  render(<Home me={{ ...me, name: "Demo", isDemo: true }} />);
-  expect(screen.getByText(/Sample data/)).toBeTruthy();
-});
-
-it("'Sign out' posts logout, clears the user, then navigates to /", async () => {
-  window.history.replaceState(null, "", "/home");
-  const fetch = mockFetch({ "POST /api/auth/logout": { status: 204 } });
+function setup(user: Me = me, init: Parameters<typeof fakeLogSource>[0] = {}, tweak?: (f: ReturnType<typeof fakeLogSource>) => void) {
+  const fake = fakeLogSource(init);
+  tweak?.(fake);
   const onSignedOut = vi.fn();
-  render(<Home me={me} onSignedOut={onSignedOut} />);
-  await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
-  expect(fetch.mock.calls[0]![0]).toBe("/api/auth/logout");
-  expect(fetch.mock.calls[0]![1]!.method).toBe("POST");
-  expect(onSignedOut).toHaveBeenCalledTimes(1);
-  expect(window.location.pathname).toBe("/");
+  render(<Home me={user} source={fake.source} onSignedOut={onSignedOut} />);
+  return { fake, onSignedOut, user: userEvent.setup() };
+}
+
+describe("Home", () => {
+  it("is the page's h1 and says who is signed in, without a sample-data note", async () => {
+    setup();
+    expect(screen.getByRole("heading", { level: 1, name: "Home" })).toBeTruthy();
+    expect(screen.getByText(/Josh/)).toBeTruthy();
+    expect(screen.queryByText(/Sample data/)).toBeNull();
+    expect(await screen.findByRole("radiogroup", { name: "Gym" })).toBeTruthy();
+  });
+
+  it("picks one of the four gyms and starts a session there, then opens it", async () => {
+    window.history.replaceState(null, "", "/home");
+    const { fake, user } = setup();
+    const gyms = await screen.findByRole("radiogroup", { name: "Gym" });
+    expect(within(gyms).getAllByRole("radio")).toHaveLength(4);
+    await user.click(within(gyms).getByRole("radio", { name: /Goodclimbs/ }));
+    await user.click(screen.getByRole("button", { name: "Start session" }));
+    expect(fake.source.startSession).toHaveBeenCalledWith("goodclimbs");
+    const s = await fake.source.startSession.mock.results[0]!.value;
+    expect(window.location.pathname).toBe(`/session/${s.id}`);
+  });
+
+  it("defaults the picker to the gym of the most recent session", async () => {
+    setup(me, { recent: [ended("r1", "boulderworld", T - DAY)] });
+    const radio = await screen.findByRole("radio", { name: /Boulderworld/ });
+    expect((radio as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("shows an error and stays put when starting fails", async () => {
+    window.history.replaceState(null, "", "/home");
+    const { fake, user } = setup();
+    fake.source.startSession.mockRejectedValueOnce(new Error("offline"));
+    await screen.findByRole("radiogroup", { name: "Gym" });
+    await user.click(screen.getByRole("button", { name: "Start session" }));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't start the session/);
+    expect(window.location.pathname).toBe("/home");
+    expect((screen.getByRole("button", { name: "Start session" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("offers Resume when a session is open", async () => {
+    const open: ClimbSession = { id: "open1", gymId: "bhive", startedAt: Date.now() - 20 * 60_000, endedAt: null };
+    setup(me, { open, recent: [open, ended("r1", "goodclimbs", T - DAY)] });
+    const resume = await screen.findByRole("link", { name: /Resume session/ });
+    expect(resume.getAttribute("href")).toBe("/session/open1");
+    expect(resume.textContent).toMatch(/BHive/);
+    // The open session is not repeated in the recent list.
+    const recent = screen.getByRole("list", { name: "Recent sessions" });
+    expect(within(recent).getAllByRole("link")).toHaveLength(1);
+  });
+
+  it("lists recent sessions as links, and links to Progression", async () => {
+    setup(me, { recent: [ended("r1", "goodclimbs", T - DAY), ended("r2", "bhive", T - 3 * DAY)] });
+    const recent = await screen.findByRole("list", { name: "Recent sessions" });
+    const links = within(recent).getAllByRole("link");
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/session/r1", "/session/r2"]);
+    expect(links[0]!.textContent).toMatch(/Goodclimbs/);
+    expect(links[0]!.textContent).toMatch(/1 h 30 min/);
+    expect(screen.getByRole("link", { name: /Progression/ }).getAttribute("href")).toBe("/progression");
+  });
+
+  it("demo: labels sample data and hides Start", async () => {
+    setup(demo, { recent: [ended("r1", "bhive", T - DAY)] });
+    expect(screen.getByText(/Sample data/)).toBeTruthy();
+    await screen.findByRole("list", { name: "Recent sessions" });
+    expect(screen.queryByRole("button", { name: "Start session" })).toBeNull();
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+  });
+
+  it("shows a retry when Home can't load, and recovers", async () => {
+    const { fake, user } = setup(me, {}, (f) => f.source.gyms.mockRejectedValueOnce(new Error("offline")));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Couldn't load/);
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("radiogroup", { name: "Gym" })).toBeTruthy();
+    expect(fake.source.gyms).toHaveBeenCalledTimes(2);
+  });
+
+  it("'Sign out' posts logout, clears the user, then navigates to /", async () => {
+    window.history.replaceState(null, "", "/home");
+    const fetch = mockFetch({ "POST /api/auth/logout": { status: 204 } });
+    const { onSignedOut, user } = setup();
+    await user.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(fetch.mock.calls[0]![0]).toBe("/api/auth/logout");
+    expect(fetch.mock.calls[0]![1]!.method).toBe("POST");
+    expect(onSignedOut).toHaveBeenCalledTimes(1);
+    expect(window.location.pathname).toBe("/");
+  });
 });

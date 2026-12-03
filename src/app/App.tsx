@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Me } from "../../shared/types";
 import { ApiError, api, setOnUnauthenticated } from "../api/client";
+import { apiLogSource } from "../data/apiLogSource";
+import type { LogSource } from "../data/LogSource";
 import { ConnectionError } from "../screens/ConnectionError/ConnectionError";
 import { Home } from "../screens/Home/Home";
 import { InviteOnly } from "../screens/InviteOnly/InviteOnly";
 import { Landing } from "../screens/Landing/Landing";
+import { LiveSession } from "../screens/LiveSession/LiveSession";
 import { NotBuilt } from "../screens/NotBuilt/NotBuilt";
 import { isProtected, navigate, parseRoute, useRoute } from "./router";
 
@@ -13,15 +16,22 @@ type Auth = { status: "loading" } | { status: "anon" } | { status: "error" } | {
 /** What GET /api/me told us: a user, no session (401), or nothing usable. */
 type MeOutcome = "signedIn" | "anon" | "error";
 
-export function App() {
+/** The signed-in log. Tests pass a fake; `kick` resumes queued writes after sign-in. */
+type AppSource = LogSource & { kick?: () => void };
+
+export function App({ source: injected }: { source?: AppSource } = {}) {
   const route = useRoute();
   const [auth, setAuth] = useState<Auth>({ status: "loading" });
+  // Created on first signed-in use, so a restored queue never sends before /api/me says who we are.
+  const source = useCallback((): AppSource => injected ?? apiLogSource(), [injected]);
 
   // Only a 401 means "signed out". A 500 or a network drop is an error, never
   // a reason to show Landing; the caller decides how to surface it.
   const loadMe = useCallback(async (): Promise<MeOutcome> => {
     try {
       setAuth({ status: "authed", me: await api<Me>("GET", "/api/me") });
+      // Signed in (again): writes paused by a 401 can go now.
+      source().kick?.();
       return "signedIn";
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
@@ -30,7 +40,7 @@ export function App() {
       }
       return "error";
     }
-  }, []);
+  }, [source]);
 
   const boot = useCallback(async () => {
     setAuth({ status: "loading" });
@@ -72,9 +82,9 @@ export function App() {
     case "landing":
       return <Boot />; // redirecting to /home
     case "home":
-      return <Home me={auth.me} onSignedOut={() => setAuth({ status: "anon" })} />;
+      return <Home me={auth.me} source={source()} onSignedOut={() => setAuth({ status: "anon" })} />;
     case "session":
-      return <NotBuilt title="Session" back={{ label: "Back to Home", path: "/home" }} />;
+      return <LiveSession key={route.id} source={source()} sessionId={route.id} />;
     case "progression":
       return <NotBuilt title="Progression" back={{ label: "Back to Home", path: "/home" }} />;
   }

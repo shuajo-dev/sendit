@@ -2,11 +2,12 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-4) 22px;
+  gap: var(--space-4);
+  padding: var(--space-1) var(--space-4) 22px;
 }
 
 .who {
+  padding: 0 6px;
   font-size: var(--text-md);
   color: var(--muted);
 }
@@ -39,6 +40,194 @@
   text-transform: uppercase;
 }
 
+.loading {
+  min-height: 240px;
+}
+
+.loadError {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 6px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sectionTitle {
+  margin: var(--space-2) 6px var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* The open session: a card raised by the live border, like the live card at the wall. */
+.resume {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 64px;
+  padding: calc(var(--space-3) - 1px) calc(var(--space-4) - 1px);
+  background: var(--surface);
+  border: var(--live-w) solid var(--live);
+  border-radius: var(--radius-card);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.resumeTitle {
+  font-size: var(--text-base);
+  font-weight: 700;
+}
+
+.gyms {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* A gym option: the selected one thickens to the ink border, and the native radio fills. */
+.gym {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: var(--line-w) solid var(--line);
+  border-radius: var(--radius-card);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+.gymOn {
+  padding: calc(var(--space-2) - 1px) calc(var(--space-3) - 1px);
+  border: var(--live-w) solid var(--ink);
+}
+
+@media (hover: hover) {
+  .gym:hover:not(.gymOn) {
+    border-color: var(--muted);
+  }
+}
+
+.gym:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+.radio:focus-visible {
+  outline: none;
+}
+
+.preview {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+}
+
+.note {
+  padding: 0 6px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.error {
+  padding: 0 6px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--surface);
+  border: var(--line-w) solid var(--line);
+  border-radius: var(--radius-card);
+  overflow: hidden;
+}
+
+.list li + li {
+  border-top: var(--line-w) solid var(--line);
+}
+
+/* A quiet row: a link that is the whole line. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.row:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .row:hover .rowName {
+    text-decoration: underline;
+  }
+}
+
+.progression {
+  margin-top: var(--space-2);
+  background: var(--surface);
+  border: var(--line-w) solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.rowText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rowName {
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.rowSub {
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.chevron {
+  flex: none;
+  color: var(--muted);
+}
+
+.empty {
+  padding: 0 6px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
 .actions {
   margin-top: auto;
+  padding-top: var(--space-4);
 }

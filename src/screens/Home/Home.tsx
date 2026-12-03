@@ -1,17 +1,77 @@
-import { useState } from "react";
-import type { Me } from "../../../shared/types";
+import { useCallback, useEffect, useId, useState } from "react";
+import type { ClimbSession, Gym, Me } from "../../../shared/types";
 import { api } from "../../api/client";
 import { navigate } from "../../app/router";
+import type { LogSource } from "../../data/LogSource";
 import { Button } from "../../components/Button";
+import { HoldChip } from "../../components/HoldChip";
+import { Link } from "../../components/Link";
 import { Screen, TopBar } from "../../components/Screen";
+import { formatDay, formatDuration, formatTime } from "../../session/format";
 import styles from "./Home.module.css";
 
-/** Placeholder Home until the real one lands: who you are, and a way out. */
-export function Home({ me, onSignedOut }: { me: Me; onSignedOut?: () => void }) {
-  const [pending, setPending] = useState(false);
+const RECENT_MAX = 5;
+const START_ERROR = "Couldn't start the session. Check your connection and try again.";
+
+type Load = { status: "loading" } | { status: "error" } | { status: "ready"; gyms: Gym[]; open: ClimbSession | null; recent: ClimbSession[] };
+
+/** How a gym grades, in words: the chips beside it are a preview, not the label. */
+function scaleText(gym: Gym): string {
+  switch (gym.scaleKind) {
+    case "color":
+      return "Colour tags";
+    case "v":
+      return "V scale";
+    case "slices":
+      return "Slices, 1 to 8";
+  }
+}
+
+/**
+ * The launch pad: resume the open session, or pick a gym and start one; look
+ * back at recent sessions; go to Progression. Starting is sent straight to the
+ * server (not queued), so a failure shows here and the climber can retry.
+ * The demo account is read-only: it sees its sample sessions but no Start.
+ */
+export function Home({ me, source, onSignedOut }: { me: Me; source: LogSource; onSignedOut?: () => void }) {
+  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const [gymId, setGymId] = useState<string | null>(null);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const startTitle = useId();
+  const recentTitle = useId();
+
+  const fetchHome = useCallback(async () => {
+    setLoad({ status: "loading" });
+    try {
+      const [gyms, open, recent] = await Promise.all([source.gyms(), source.openSession(), source.recentSessions()]);
+      setLoad({ status: "ready", gyms, open, recent });
+      setGymId((g) => g ?? open?.gymId ?? recent[0]?.gymId ?? gyms[0]?.id ?? null);
+    } catch {
+      setLoad({ status: "error" });
+    }
+  }, [source]);
+
+  useEffect(() => {
+    void fetchHome();
+  }, [fetchHome]);
+
+  async function start() {
+    if (!gymId || starting) return;
+    setStarting(true);
+    setStartError(null);
+    try {
+      const s = await source.startSession(gymId);
+      navigate(`/session/${encodeURIComponent(s.id)}`);
+    } catch {
+      setStartError(START_ERROR);
+      setStarting(false);
+    }
+  }
 
   async function signOut() {
-    setPending(true);
+    setSigningOut(true);
     try {
       await api<void>("POST", "/api/auth/logout");
     } catch {
@@ -21,9 +81,14 @@ export function Home({ me, onSignedOut }: { me: Me; onSignedOut?: () => void }) 
     navigate("/");
   }
 
+  const ready = load.status === "ready" ? load : null;
+  const gymById = new Map((ready?.gyms ?? []).map((g) => [g.id, g]));
+  const gymName = (id: string) => gymById.get(id)?.name ?? "Unknown gym";
+  const past = (ready?.recent ?? []).filter((s) => s.endedAt !== null && s.id !== ready?.open?.id).slice(0, RECENT_MAX);
+
   return (
     <Screen>
-      <TopBar title="Home" />
+      <TopBar title="Home" heading />
       <main className={styles.main}>
         <p className={styles.who}>
           Signed in as <strong>{me.name}</strong>
@@ -31,15 +96,126 @@ export function Home({ me, onSignedOut }: { me: Me; onSignedOut?: () => void }) 
         {me.isDemo ? (
           <p className={styles.sample}>
             <span className={styles.tag}>Sample data</span>
-            This demo account shows generated sessions, not a real climber's log.
+            This demo account shows generated sessions, not a real climber's log. It is read-only.
           </p>
         ) : null}
+
+        {load.status === "loading" ? (
+          <div role="status" className={styles.loading}>
+            <span className="sr-only">Loading your sessions</span>
+          </div>
+        ) : null}
+
+        {load.status === "error" ? (
+          <div className={styles.loadError}>
+            <p role="alert">Couldn't load your sessions. Check your connection and try again.</p>
+            <Button variant="ghost" block onClick={() => void fetchHome()}>
+              Try again
+            </Button>
+          </div>
+        ) : null}
+
+        {ready?.open ? (
+          <Link href={`/session/${encodeURIComponent(ready.open.id)}`} className={styles.resume}>
+            <span className={styles.rowText}>
+              <span className={styles.resumeTitle}>Resume session</span>
+              <span className={styles.rowSub}>
+                {gymName(ready.open.gymId)} · started <span className="num">{formatTime(ready.open.startedAt)}</span>
+              </span>
+            </span>
+            <Chevron />
+          </Link>
+        ) : null}
+
+        {ready && !me.isDemo ? (
+          <section className={styles.section} aria-labelledby={startTitle}>
+            <h2 id={startTitle} className={styles.sectionTitle}>
+              {ready.open ? "Or start a new session" : "Start a session"}
+            </h2>
+            <div role="radiogroup" aria-label="Gym" className={styles.gyms}>
+              {ready.gyms.map((g) => (
+                <GymOption key={g.id} gym={g} checked={g.id === gymId} onPick={() => setGymId(g.id)} />
+              ))}
+            </div>
+            {ready.open ? <p className={styles.note}>Starting a new session ends the one in progress.</p> : null}
+            {startError ? (
+              <p className={styles.error} role="alert">
+                {startError}
+              </p>
+            ) : null}
+            <Button block onClick={() => void start()} disabled={!gymId || starting}>
+              Start session
+            </Button>
+          </section>
+        ) : null}
+
+        {ready ? (
+          <section className={styles.section} aria-labelledby={recentTitle}>
+            <h2 id={recentTitle} className={styles.sectionTitle}>
+              Recent sessions
+            </h2>
+            {past.length === 0 ? (
+              <p className={styles.empty}>No finished sessions yet.</p>
+            ) : (
+              <ul className={styles.list} aria-label="Recent sessions">
+                {past.map((s) => (
+                  <li key={s.id}>
+                    <Link href={`/session/${encodeURIComponent(s.id)}`} className={styles.row}>
+                      <span className={styles.rowText}>
+                        <span className={styles.rowName}>{gymName(s.gymId)}</span>
+                        <span className={styles.rowSub}>
+                          {formatDay(s.startedAt)} · {formatDuration(s.endedAt! - s.startedAt)}
+                        </span>
+                      </span>
+                      <Chevron />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <Link href="/progression" className={`${styles.row} ${styles.progression}`}>
+              <span className={styles.rowText}>
+                <span className={styles.rowName}>Progression</span>
+                <span className={styles.rowSub}>Sends and flashes per grade, session over session</span>
+              </span>
+              <Chevron />
+            </Link>
+          </section>
+        ) : null}
+
         <div className={styles.actions}>
-          <Button variant="ghost" block onClick={signOut} disabled={pending}>
+          <Button variant="ghost" block onClick={signOut} disabled={signingOut}>
             Sign out
           </Button>
         </div>
       </main>
     </Screen>
+  );
+}
+
+/** One gym in the picker: a native radio, the gym's name, its scale in words and a preview of its holds. */
+function GymOption({ gym, checked, onPick }: { gym: Gym; checked: boolean; onPick: () => void }) {
+  const preview = gym.grades.filter((g) => g.sortOrder !== null).slice(0, gym.scaleKind === "color" ? 7 : 4);
+  return (
+    <label className={checked ? `${styles.gym} ${styles.gymOn}` : styles.gym}>
+      <input type="radio" name="gym" value={gym.id} checked={checked} onChange={onPick} className={styles.radio} />
+      <span className={styles.rowText}>
+        <span className={styles.rowName}>{gym.name}</span>
+        <span className={styles.rowSub}>{scaleText(gym)}</span>
+      </span>
+      <span className={styles.preview} aria-hidden="true">
+        {preview.map((g) => (
+          <HoldChip key={g.id} grade={g} scaleKind={gym.scaleKind} size="sm" label="adjacent" />
+        ))}
+      </span>
+    </label>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg className={styles.chevron} viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+      <path d="M7.5 4.5L13 10l-5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

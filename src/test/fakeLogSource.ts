@@ -23,6 +23,19 @@ export const GOODCLIMBS: Gym = {
   grades: [0, 1, 2, 3, 4].map((v) => ({ id: `goodclimbs-v${v}`, gymId: "goodclimbs", label: `V${v}`, sortOrder: v, colorKey: null, vMin: v, vMax: v })),
 };
 
+export const BOULDERSPACE: Gym = {
+  id: "boulderspace", slug: "boulderspace", name: "Boulder Space", scaleKind: "v",
+  grades: [0, 1, 2, 3].map((v) => ({ id: `boulderspace-v${v}`, gymId: "boulderspace", label: `V${v}`, sortOrder: v, colorKey: null, vMin: v, vMax: v })),
+};
+
+export const BOULDERWORLD: Gym = {
+  id: "boulderworld", slug: "boulderworld", name: "Boulderworld", scaleKind: "slices",
+  grades: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ id: `boulderworld-${n}`, gymId: "boulderworld", label: String(n), sortOrder: n, colorKey: null, vMin: null, vMax: null })),
+};
+
+/** The four seeded gyms, in name order like the API. */
+export const ALL_GYMS = [BHIVE, BOULDERSPACE, BOULDERWORLD, GOODCLIMBS];
+
 let seq = 0;
 const id = (p: string) => `${p}-${++seq}`;
 
@@ -33,7 +46,7 @@ export function fakeLogSource(init: { detail?: SessionDetail; open?: ClimbSessio
   let detail = init.detail;
 
   const source = {
-    gyms: vi.fn(async () => init.gyms ?? [BHIVE, GOODCLIMBS]),
+    gyms: vi.fn(async () => init.gyms ?? ALL_GYMS),
     openSession: vi.fn(async () => init.open ?? null),
     recentSessions: vi.fn(async () => init.recent ?? []),
     startSession: vi.fn(async (gymId: string): Promise<ClimbSession> => ({ id: id("s"), gymId, startedAt: Date.now(), endedAt: null })),
