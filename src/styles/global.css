@@ -121,7 +121,10 @@ a {
   scrollbar-color: var(--line) transparent;
 }
 
+/* flow-root stops the desktop frame's top margin collapsing through #root
+   and body, which would make every framed screen scroll by the gap. */
 #root {
+  display: flow-root;
   min-height: 100dvh;
 }
 
