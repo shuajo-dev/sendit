@@ -2,9 +2,12 @@ import type { ReactNode } from "react";
 import { ThemeToggle } from "./ThemeToggle";
 import styles from "./Screen.module.css";
 
-/** The phone-width column every screen sits in; centred on wide viewports. */
-export function Screen({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={[styles.screen, className].filter(Boolean).join(" ")}>{children}</div>;
+/**
+ * The phone-width column every screen sits in; centred on wide viewports.
+ * `wide` lets a reading screen (Progression) open up on a desktop, still as one column.
+ */
+export function Screen({ children, className, wide }: { children: ReactNode; className?: string; wide?: boolean }) {
+  return <div className={[styles.screen, wide ? styles.wide : null, className].filter(Boolean).join(" ")}>{children}</div>;
 }
 
 /**

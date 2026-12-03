@@ -1,4 +1,4 @@
-import type { Attempt, ClimbSession, Gym, OpenProject, Problem, SessionDetail } from "../../shared/types";
+import type { Attempt, ClimbSession, Gym, OpenProject, Problem, ProgressionRow, SessionDetail } from "../../shared/types";
 
 /** A write waiting in the retry queue. Ids are client-generated, so every op is idempotent. */
 export interface QueuedOp {
@@ -24,6 +24,8 @@ export interface LogSource {
   getSession(id: string): Promise<SessionDetail>;
   endSession(id: string): Promise<void>;
   openProjects(gymId: string): Promise<OpenProject[]>;
+  /** Flashed / sent / tried-not-sent per (session, grade) at a gym, oldest session first. A read, so the demo may call it. */
+  progression(gymId: string): Promise<ProgressionRow[]>;
   addProblem(p: { sessionId: string; gradeId: string; label: string | null }): Promise<Problem>;
   logAttempt(a: Omit<Attempt, "id">): Promise<Attempt>;
   undoAttempt(id: string): Promise<void>;

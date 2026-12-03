@@ -196,4 +196,14 @@ describe("App screens", () => {
     await screen.findByRole("radiogroup", { name: "Gym" });
     expect(kick).toHaveBeenCalled();
   });
+
+  it("/progression/:gym renders Progression for the demo account, reading through the log source", async () => {
+    at("/progression/goodclimbs");
+    mockFetch({ "GET /api/me": { status: 200, body: { ...me, isDemo: true } } });
+    const fake = fakeLogSource();
+    render(<App source={fake.source} />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Progression" })).toBeTruthy();
+    expect(await screen.findByText("No sessions at this gym yet.")).toBeTruthy();
+    expect(fake.source.progression).toHaveBeenCalledWith("goodclimbs");
+  });
 });

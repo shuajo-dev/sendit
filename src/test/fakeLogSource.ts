@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { Attempt, ClimbSession, Gym, OpenProject, Problem, SessionDetail } from "../../shared/types";
+import type { Attempt, ClimbSession, Gym, OpenProject, Problem, ProgressionRow, SessionDetail } from "../../shared/types";
 import type { LogSource, QueuedOp } from "../data/LogSource";
 
 export const BHIVE: Gym = {
@@ -40,7 +40,7 @@ let seq = 0;
 const id = (p: string) => `${p}-${++seq}`;
 
 /** In-memory LogSource for screen tests. Every method is a spy; drops are emitted by hand. */
-export function fakeLogSource(init: { detail?: SessionDetail; open?: ClimbSession | null; recent?: ClimbSession[]; projects?: OpenProject[]; gyms?: Gym[]; pending?: number } = {}) {
+export function fakeLogSource(init: { detail?: SessionDetail; open?: ClimbSession | null; recent?: ClimbSession[]; projects?: OpenProject[]; gyms?: Gym[]; pending?: number; progression?: Record<string, ProgressionRow[]> } = {}) {
   const pendingCbs = new Set<(n: number) => void>();
   const droppedCbs = new Set<(op: QueuedOp, status: number) => void>();
   let detail = init.detail;
@@ -58,6 +58,7 @@ export function fakeLogSource(init: { detail?: SessionDetail; open?: ClimbSessio
     }),
     endSession: vi.fn(async () => undefined),
     openProjects: vi.fn(async () => init.projects ?? []),
+    progression: vi.fn(async (gymId: string): Promise<ProgressionRow[]> => structuredClone(init.progression?.[gymId] ?? [])),
     addProblem: vi.fn(async (p: { sessionId: string; gradeId: string; label: string | null }): Promise<Problem> => ({
       id: id("p"), gymId: p.gradeId.split("-")[0]!, gradeId: p.gradeId, label: p.label, createdAt: Date.now(),
     })),

@@ -123,4 +123,12 @@ describe("apiLogSource", () => {
     await src.whenIdle();
     expect(src.pendingCount()).toBe(0);
   });
+
+  it("progression is a GET for the gym, returning its rows", async () => {
+    const rows = [{ sessionId: S1, startedAt: 1, gradeId: "bhive-blue", flashed: 1, sent: 0, triedNotSent: 0, attempts: 1 }];
+    const fetch = mockFetch({ "GET /api/progression?gym=bhive%20two": { status: 200, body: { gymId: "bhive two", rows } } });
+    const src = createApiLogSource({ storage: null });
+    expect(await src.progression("bhive two")).toEqual(rows);
+    expect(fetch.mock.calls[0]![1]?.method ?? "GET").toBe("GET");
+  });
 });

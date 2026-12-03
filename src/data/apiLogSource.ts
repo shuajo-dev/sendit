@@ -1,4 +1,4 @@
-import type { Attempt, ClimbSession, Gym, OpenProject, Problem, SessionDetail } from "../../shared/types";
+import type { Attempt, ClimbSession, Gym, OpenProject, Problem, Progression, SessionDetail } from "../../shared/types";
 import { ApiError, api } from "../api/client";
 import type { LogSource, QueuedOp } from "./LogSource";
 import { RetryQueue } from "./retryQueue";
@@ -129,6 +129,8 @@ export function createApiLogSource(opts: Options = {}): LogSource {
     },
 
     openProjects: (gymId) => api<OpenProject[]>("GET", `/api/problems?gym=${encodeURIComponent(gymId)}&open=1`),
+
+    progression: async (gymId) => (await api<Progression>("GET", `/api/progression?gym=${encodeURIComponent(gymId)}`)).rows,
 
     async addProblem(p) {
       const problem: Problem = { id: uuid(), gymId: gymOf.get(p.sessionId) ?? "", gradeId: p.gradeId, label: p.label, createdAt: now() };

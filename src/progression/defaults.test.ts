@@ -1,0 +1,64 @@
+import { describe, expect, it } from "vitest";
+import type { ClimbSession, ProgressionRow } from "../../shared/types";
+import { ALL_GYMS, BHIVE } from "../test/fakeLogSource";
+import { defaultGradeId, defaultGymId } from "./defaults";
+
+const T = Date.UTC(2026, 10, 23, 12);
+const DAY = 86_400_000;
+const session = (id: string, gymId: string, startedAt: number): ClimbSession => ({ id, gymId, startedAt, endedAt: startedAt + 3_600_000 });
+const row = (sessionId: string, startedAt: number, gradeId: string, flashed: number, sent: number, triedNotSent = 0): ProgressionRow => ({
+  sessionId,
+  startedAt,
+  gradeId,
+  flashed,
+  sent,
+  triedNotSent,
+  attempts: flashed + sent + triedNotSent,
+});
+
+describe("defaultGymId", () => {
+  const recent = [session("r2", "goodclimbs", T), session("r1", "boulderworld", T - DAY)];
+
+  it("uses the gym in the route when it is a known gym", () => {
+    expect(defaultGymId(ALL_GYMS, "boulderspace", recent)).toBe("boulderspace");
+  });
+
+  it("else the gym of the most recent session", () => {
+    expect(defaultGymId(ALL_GYMS, undefined, recent)).toBe("goodclimbs");
+    expect(defaultGymId(ALL_GYMS, "no-such-gym", recent)).toBe("goodclimbs");
+  });
+
+  it("else the first gym", () => {
+    expect(defaultGymId(ALL_GYMS, undefined, [])).toBe("bhive");
+    expect(defaultGymId(ALL_GYMS, undefined, [session("x", "gone", T)])).toBe("bhive");
+  });
+
+  it("is null with no gyms", () => {
+    expect(defaultGymId([], "bhive", recent)).toBeNull();
+  });
+});
+
+describe("defaultGradeId", () => {
+  it("picks a grade from the most recent session, the one with the most problems", () => {
+    const rows = [
+      row("s1", T - DAY, "bhive-pink", 3, 3),
+      row("s2", T, "bhive-yellow", 1, 0),
+      row("s2", T, "bhive-blue", 0, 1, 2),
+    ];
+    expect(defaultGradeId(rows, BHIVE.grades)).toBe("bhive-blue");
+  });
+
+  it("breaks a tie toward the harder grade, with the wildcard lowest", () => {
+    const rows = [row("s2", T, "bhive-yellow", 1, 0), row("s2", T, "bhive-teal", 0, 1), row("s2", T, "bhive-orange", 1, 0)];
+    expect(defaultGradeId(rows, BHIVE.grades)).toBe("bhive-teal");
+  });
+
+  it("does not trust the row order for time", () => {
+    const rows = [row("s2", T, "bhive-red", 1, 0), row("s1", T - DAY, "bhive-black", 5, 5)];
+    expect(defaultGradeId(rows, BHIVE.grades)).toBe("bhive-red");
+  });
+
+  it("is null with no rows", () => {
+    expect(defaultGradeId([], BHIVE.grades)).toBeNull();
+  });
+});

@@ -16,6 +16,13 @@
   }
 }
 
+/* A reading screen on a desktop: wider than a phone, still one restrained column. */
+@media (min-width: 900px) {
+  .wide {
+    max-width: 760px;
+  }
+}
+
 .bar {
   display: flex;
   align-items: center;

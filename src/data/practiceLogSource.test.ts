@@ -129,4 +129,12 @@ describe("practice log source", () => {
     await expect(src.startSession("nowhere")).rejects.toThrow();
     await expect(src.getSession("nope")).rejects.toThrow();
   });
+
+  it("has no progression: Practice never shows it, so it returns no rows rather than throwing", async () => {
+    const src = createPracticeLogSource(ALL_GYMS, clock().now);
+    const s = await src.startSession("bhive");
+    const p = await src.addProblem({ sessionId: s.id, gradeId: "bhive-pink", label: null });
+    await src.logAttempt({ sessionId: s.id, problemId: p.id, startedAt: null, endedAt: 2, result: "sent" });
+    expect(await src.progression("bhive")).toEqual([]);
+  });
 });

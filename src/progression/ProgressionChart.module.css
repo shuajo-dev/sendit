@@ -1,0 +1,11 @@
+/* Chart.js sizes the canvas to this box (responsive, no aspect ratio). */
+.frame {
+  position: relative;
+  height: 220px;
+}
+
+@media (min-width: 900px) {
+  .frame {
+    height: 280px;
+  }
+}
