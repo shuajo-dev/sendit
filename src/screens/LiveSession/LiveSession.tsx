@@ -7,10 +7,10 @@ import { Button } from "../../components/Button";
 import { HoldChip } from "../../components/HoldChip";
 import { Link } from "../../components/Link";
 import { Screen, TopBar } from "../../components/Screen";
-import * as added from "../../session/addedProjects";
 import { cardState, sessionCounts } from "../../session/derive";
 import { formatDay, formatShortDay, formatTime, formatTimer, plural } from "../../session/format";
-import * as onWallStore from "../../session/onWallStore";
+import { deviceStores } from "../../session/stores";
+import type { SessionStores } from "../../session/stores";
 import { useNow } from "../../session/useNow";
 import { NewProblemSheet } from "./NewProblemSheet";
 import { ProblemCard, problemName } from "./ProblemCard";
@@ -19,6 +19,7 @@ import { UndoToast } from "./UndoToast";
 import styles from "./LiveSession.module.css";
 
 export const SESSION_ENDED_COPY = "This session has ended. Start a new one from Home.";
+export const PRACTICE_BANNER = "Practice mode. Nothing is saved.";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; gym: Gym; detail: SessionDetail };
 type Toast = { attempt: Attempt; text: string };
@@ -28,10 +29,22 @@ type Toast = { attempt: Attempt; text: string };
  * problem is two taps in the sheet. Writes are optimistic: the card changes at
  * once and the retry queue gets the row to the server.
  */
-export function LiveSession({ source, sessionId }: { source: LogSource; sessionId: string }) {
+export function LiveSession({
+  source,
+  sessionId,
+  stores = deviceStores,
+  practice = false,
+}: {
+  source: LogSource;
+  sessionId: string;
+  /** Where on-wall moments and added projects live; the device (localStorage) unless given. */
+  stores?: SessionStores;
+  /** A browser-only practice session: says nothing is saved, has no sync line and no projects. */
+  practice?: boolean;
+}) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [projects, setProjects] = useState<OpenProject[]>([]);
-  const [addedAt, setAddedAt] = useState<Record<string, number>>(() => added.addedProjects(sessionId));
+  const [addedAt, setAddedAt] = useState<Record<string, number>>(() => stores.added.addedProjects(sessionId));
   const [onWall, setOnWall] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<Toast | null>(null);
   const [sheet, setSheet] = useState(false);
@@ -53,22 +66,22 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
       const walls: Record<string, number> = {};
       if (detail.session.endedAt === null) {
         for (const p of detail.problems) {
-          const t = onWallStore.get(sessionId, p.id);
+          const t = stores.onWall.get(sessionId, p.id);
           if (t !== null) walls[p.id] = t;
         }
-        for (const id of Object.keys(added.addedProjects(sessionId))) {
-          const t = onWallStore.get(sessionId, id);
+        for (const id of Object.keys(stores.added.addedProjects(sessionId))) {
+          const t = stores.onWall.get(sessionId, id);
           if (t !== null) walls[id] = t;
         }
       }
       setOnWall(walls);
-      if (detail.session.endedAt === null) {
+      if (detail.session.endedAt === null && !practice) {
         source.openProjects(gym.id).then(setProjects, () => undefined);
       }
     } catch {
       setLoad((l) => (l.status === "ready" ? l : { status: "error" }));
     }
-  }, [source, sessionId]);
+  }, [source, sessionId, stores, practice]);
 
   useEffect(() => {
     void fetchDetail();
@@ -155,7 +168,7 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
 
   const start = (problemId: string) => {
     const t = Date.now();
-    onWallStore.start(session.id, problemId, t);
+    stores.onWall.start(session.id, problemId, t);
     setOnWall((w) => ({ ...w, [problemId]: t }));
   };
 
@@ -164,7 +177,7 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
     const since = onWall[problem.id] ?? null;
     // A Start moment from before this session began can't be this attempt's start: log it as skipped.
     const startedAt = since === null || since < session.startedAt ? null : Math.min(since, endedAt);
-    onWallStore.clear(problem.id);
+    stores.onWall.clear(problem.id);
     setOnWall(({ [problem.id]: _, ...rest }) => rest);
     const attempt = await source.logAttempt({ sessionId: session.id, problemId: problem.id, startedAt, endedAt, result });
     setDetail((d) => ({ ...d, attempts: [...d.attempts, attempt] }));
@@ -180,7 +193,7 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
     setDetail((d) => ({ ...d, attempts: d.attempts.filter((a) => a.id !== attempt.id) }));
     // Undo puts the card back where the tap found it: on the wall if Start was used.
     if (attempt.startedAt !== null) {
-      onWallStore.start(session.id, attempt.problemId, attempt.startedAt);
+      stores.onWall.start(session.id, attempt.problemId, attempt.startedAt);
       setOnWall((w) => ({ ...w, [attempt.problemId]: attempt.startedAt! }));
     }
   };
@@ -194,13 +207,13 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
 
   const addFromProjects = (p: OpenProject) => {
     const t = Date.now();
-    added.addProject(session.id, p.id, t);
+    stores.added.addProject(session.id, p.id, t);
     setAddedAt((a) => ({ ...a, [p.id]: t }));
   };
 
   const end = async () => {
-    for (const c of cards) onWallStore.clear(c.problem.id);
-    added.forgetSession(session.id);
+    for (const c of cards) stores.onWall.clear(c.problem.id);
+    stores.added.forgetSession(session.id);
     await source.endSession(session.id);
     navigate("/home");
   };
@@ -221,6 +234,11 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
         {formatDay(session.startedAt)} · started {formatTime(session.startedAt)}
       </p>
 
+      {practice ? (
+        <div className={styles.banner}>
+          <p>{PRACTICE_BANNER}</p>
+        </div>
+      ) : null}
       {dropped === "ended" || readOnly ? (
         <div className={styles.banner} role={dropped ? "alert" : undefined}>
           <p>{dropped === "ended" ? SESSION_ENDED_COPY : "This session has ended."}</p>
@@ -342,7 +360,7 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
             <PlusIcon />
             New problem
           </button>
-          <SyncStatus pending={pending} />
+          {practice ? null : <SyncStatus pending={pending} />}
         </footer>
       )}
 
@@ -351,7 +369,8 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
   );
 }
 
-function HomeLink() {
+/** The top bar's back chevron to Home. */
+export function HomeLink() {
   return (
     <Link href="/home" className={styles.back} aria-label="Home">
       <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">

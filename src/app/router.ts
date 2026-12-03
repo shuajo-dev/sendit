@@ -37,10 +37,12 @@ export function parseRoute(pathname: string): Route {
   return { name: "landing" };
 }
 
-/** Routes that need a signed-in user. Practice and invite-only are open. */
+/**
+ * Routes that need a signed-in user. Practice is one: it reads the gyms from
+ * the API, which needs a user, and only the demo Home links to it.
+ */
 export function isProtected(route: Route): boolean {
-  if (route.name === "session") return !route.practice;
-  return route.name === "home" || route.name === "progression";
+  return route.name === "home" || route.name === "session" || route.name === "progression";
 }
 
 export function navigate(path: string, opts: { replace?: boolean } = {}): void {

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Me } from "../../shared/types";
@@ -32,7 +32,7 @@ describe("App boot", () => {
     expect(await screen.findByText(/Josh/)).toBeTruthy();
   });
 
-  it.each(["/home", "/session/abc", "/progression/bhive"])("401 at %s shows Landing at /", async (path) => {
+  it.each(["/home", "/session/abc", "/practice", "/progression/bhive"])("401 at %s shows Landing at /", async (path) => {
     at(path);
     mockFetch({ "GET /api/me": unauth });
     render(<App />);
@@ -46,14 +46,6 @@ describe("App boot", () => {
     render(<App />);
     expect(await screen.findByText("Sign-in is invite-only. You can still try the demo.")).toBeTruthy();
     await waitFor(() => expect(window.location.pathname).toBe("/invite-only"));
-  });
-
-  it("/practice renders without auth and stays put", async () => {
-    at("/practice");
-    mockFetch({ "GET /api/me": unauth });
-    render(<App />);
-    expect(await screen.findByRole("heading", { name: "Practice session" })).toBeTruthy();
-    expect(window.location.pathname).toBe("/practice");
   });
 
   it.each([
@@ -141,6 +133,50 @@ describe("App screens", () => {
     render(<App source={fake.source} />);
     expect(await screen.findByRole("heading", { level: 1, name: "BHive" })).toBeTruthy();
     expect(fake.source.getSession).toHaveBeenCalledWith("s1");
+  });
+
+  it("/practice runs a practice session at the gym in the query, reading the gyms from the log source", async () => {
+    at("/practice?gym=boulderworld");
+    mockFetch({ "GET /api/me": { status: 200, body: me } });
+    const fake = fakeLogSource();
+    render(<App source={fake.source} />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Boulderworld" })).toBeTruthy();
+    expect(screen.getByText("Practice mode. Nothing is saved.")).toBeTruthy();
+    expect(fake.source.gyms).toHaveBeenCalledTimes(1);
+    expect(fake.source.startSession).not.toHaveBeenCalled();
+    expect(fake.source.getSession).not.toHaveBeenCalled();
+  });
+
+  it("demo: Try logging a session opens practice; leaving and coming back starts empty", async () => {
+    at("/home");
+    const fetch = mockFetch({ "GET /api/me": { status: 200, body: { ...me, name: "Demo", isDemo: true } } });
+    const fake = fakeLogSource();
+    const user = userEvent.setup();
+    render(<App source={fake.source} />);
+
+    await user.click(await screen.findByRole("radio", { name: /Goodclimbs/ }));
+    await user.click(screen.getByRole("button", { name: "Try logging a session" }));
+    expect(window.location.pathname + window.location.search).toBe("/practice?gym=goodclimbs");
+    expect(await screen.findByRole("heading", { level: 1, name: "Goodclimbs" })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "New problem" }));
+    const sheet = await screen.findByRole("dialog", { name: "New problem" });
+    await user.click(within(sheet).getByRole("button", { name: "V2" }));
+    await user.click(within(sheet).getByRole("button", { name: /^Add/ }));
+    expect(await screen.findByRole("article", { name: /V2/ })).toBeTruthy();
+
+    // Leave by the back chevron, then come back.
+    await user.click(screen.getByRole("link", { name: "Home" }));
+    await user.click(await screen.findByRole("radio", { name: /Goodclimbs/ }));
+    await user.click(screen.getByRole("button", { name: "Try logging a session" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "Goodclimbs" })).toBeTruthy();
+    expect(screen.getByText("No problems yet. Add the first one below.")).toBeTruthy();
+    expect(screen.queryByRole("article")).toBeNull();
+
+    // Nothing reached the API but the sign-in check: no session was started or written.
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual(["/api/me"]);
+    expect(fake.source.startSession).not.toHaveBeenCalled();
+    expect(fake.source.addProblem).not.toHaveBeenCalled();
   });
 
   it("/home renders Home with the gym picker", async () => {
