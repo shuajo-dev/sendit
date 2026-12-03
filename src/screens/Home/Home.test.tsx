@@ -136,6 +136,30 @@ describe("Home", () => {
     expect(screen.queryByText(/Saving/)).toBeNull();
   });
 
+  it("Start session is the filled primary when no session is open", async () => {
+    setup();
+    await screen.findByRole("radiogroup", { name: "Gym" });
+    const start = screen.getByRole("button", { name: "Start session" });
+    expect(start.className).toMatch(/start/);
+    expect(start.className).not.toMatch(/ghost/);
+  });
+
+  it("while a session is open, Start session is quiet (ghost): Resume is the safe action", async () => {
+    const open: ClimbSession = { id: "open1", gymId: "bhive", startedAt: Date.now() - 20 * 60_000, endedAt: null };
+    setup(me, { open, recent: [open] });
+    await screen.findByRole("link", { name: /Resume session/ });
+    const start = screen.getByRole("button", { name: "Start session" });
+    expect(start.className).toMatch(/ghost/);
+    expect(start.className).not.toMatch(/start/);
+  });
+
+  it("the Resume card sets its start time in the sans face, like the live meta line", async () => {
+    const open: ClimbSession = { id: "open1", gymId: "bhive", startedAt: Date.now() - 20 * 60_000, endedAt: null };
+    setup(me, { open });
+    const resume = await screen.findByRole("link", { name: /Resume session/ });
+    expect(resume.querySelector(".num")).toBeNull();
+  });
+
   it("offers Resume when a session is open", async () => {
     const open: ClimbSession = { id: "open1", gymId: "bhive", startedAt: Date.now() - 20 * 60_000, endedAt: null };
     setup(me, { open, recent: [open, ended("r1", "goodclimbs", T - DAY)] });

@@ -179,7 +179,7 @@ export function Home({
             <span className={styles.rowText}>
               <span className={styles.resumeTitle}>Resume session</span>
               <span className={styles.rowSub}>
-                {gymName(ready.open.gymId)} · started <span className="num">{formatTime(ready.open.startedAt)}</span>
+                {gymName(ready.open.gymId)} · started {formatTime(ready.open.startedAt)}
               </span>
             </span>
             <Chevron />
@@ -207,7 +207,8 @@ export function Home({
                 {startError}
               </p>
             ) : null}
-            <Button block onClick={() => void start()} disabled={!gymId || starting}>
+            {/* Starting ends the open session, so while one is open Start steps down to ghost and Resume leads. */}
+            <Button variant={ready.open ? "ghost" : "start"} block onClick={() => void start()} disabled={!gymId || starting}>
               Start session
             </Button>
           </section>
