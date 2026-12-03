@@ -7,10 +7,10 @@ import { Button } from "../../components/Button";
 import { HoldChip } from "../../components/HoldChip";
 import { Link } from "../../components/Link";
 import { Screen, TopBar } from "../../components/Screen";
-import * as added from "../../session/addedProjects";
 import { cardState, sessionCounts } from "../../session/derive";
 import { formatDay, formatShortDay, formatTime, formatTimer, plural } from "../../session/format";
-import * as onWallStore from "../../session/onWallStore";
+import { deviceStores } from "../../session/stores";
+import type { SessionStores } from "../../session/stores";
 import { useNow } from "../../session/useNow";
 import { NewProblemSheet } from "./NewProblemSheet";
 import { ProblemCard, problemName } from "./ProblemCard";
@@ -28,10 +28,19 @@ type Toast = { attempt: Attempt; text: string };
  * problem is two taps in the sheet. Writes are optimistic: the card changes at
  * once and the retry queue gets the row to the server.
  */
-export function LiveSession({ source, sessionId }: { source: LogSource; sessionId: string }) {
+export function LiveSession({
+  source,
+  sessionId,
+  stores = deviceStores,
+}: {
+  source: LogSource;
+  sessionId: string;
+  /** Where on-wall moments and added projects live; the device (localStorage) unless given. */
+  stores?: SessionStores;
+}) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [projects, setProjects] = useState<OpenProject[]>([]);
-  const [addedAt, setAddedAt] = useState<Record<string, number>>(() => added.addedProjects(sessionId));
+  const [addedAt, setAddedAt] = useState<Record<string, number>>(() => stores.added.addedProjects(sessionId));
   const [onWall, setOnWall] = useState<Record<string, number>>({});
   const [toast, setToast] = useState<Toast | null>(null);
   const [sheet, setSheet] = useState(false);
@@ -53,11 +62,11 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
       const walls: Record<string, number> = {};
       if (detail.session.endedAt === null) {
         for (const p of detail.problems) {
-          const t = onWallStore.get(sessionId, p.id);
+          const t = stores.onWall.get(sessionId, p.id);
           if (t !== null) walls[p.id] = t;
         }
-        for (const id of Object.keys(added.addedProjects(sessionId))) {
-          const t = onWallStore.get(sessionId, id);
+        for (const id of Object.keys(stores.added.addedProjects(sessionId))) {
+          const t = stores.onWall.get(sessionId, id);
           if (t !== null) walls[id] = t;
         }
       }
@@ -68,7 +77,7 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
     } catch {
       setLoad((l) => (l.status === "ready" ? l : { status: "error" }));
     }
-  }, [source, sessionId]);
+  }, [source, sessionId, stores]);
 
   useEffect(() => {
     void fetchDetail();
@@ -155,7 +164,7 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
 
   const start = (problemId: string) => {
     const t = Date.now();
-    onWallStore.start(session.id, problemId, t);
+    stores.onWall.start(session.id, problemId, t);
     setOnWall((w) => ({ ...w, [problemId]: t }));
   };
 
@@ -164,7 +173,7 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
     const since = onWall[problem.id] ?? null;
     // A Start moment from before this session began can't be this attempt's start: log it as skipped.
     const startedAt = since === null || since < session.startedAt ? null : Math.min(since, endedAt);
-    onWallStore.clear(problem.id);
+    stores.onWall.clear(problem.id);
     setOnWall(({ [problem.id]: _, ...rest }) => rest);
     const attempt = await source.logAttempt({ sessionId: session.id, problemId: problem.id, startedAt, endedAt, result });
     setDetail((d) => ({ ...d, attempts: [...d.attempts, attempt] }));
@@ -180,7 +189,7 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
     setDetail((d) => ({ ...d, attempts: d.attempts.filter((a) => a.id !== attempt.id) }));
     // Undo puts the card back where the tap found it: on the wall if Start was used.
     if (attempt.startedAt !== null) {
-      onWallStore.start(session.id, attempt.problemId, attempt.startedAt);
+      stores.onWall.start(session.id, attempt.problemId, attempt.startedAt);
       setOnWall((w) => ({ ...w, [attempt.problemId]: attempt.startedAt! }));
     }
   };
@@ -194,13 +203,13 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
 
   const addFromProjects = (p: OpenProject) => {
     const t = Date.now();
-    added.addProject(session.id, p.id, t);
+    stores.added.addProject(session.id, p.id, t);
     setAddedAt((a) => ({ ...a, [p.id]: t }));
   };
 
   const end = async () => {
-    for (const c of cards) onWallStore.clear(c.problem.id);
-    added.forgetSession(session.id);
+    for (const c of cards) stores.onWall.clear(c.problem.id);
+    stores.added.forgetSession(session.id);
     await source.endSession(session.id);
     navigate("/home");
   };

@@ -18,58 +18,76 @@ interface Entry {
 
 type Starts = Record<string, Entry>;
 
-let memory: Starts = {};
+export interface OnWallStore {
+  start(sessionId: string, problemId: string, now: number): void;
+  /** The Start moment for this problem in this session; an entry from anywhere else is cleared. */
+  get(sessionId: string, problemId: string): number | null;
+  clear(problemId: string): void;
+}
 
 const isEntry = (v: unknown): v is Entry => {
   const e = v as Entry | null;
   return typeof e?.sessionId === "string" && typeof e.t === "number" && Number.isFinite(e.t);
 };
 
-/** Every stored value, valid or not, so stale ones can be found and removed. */
-function readRaw(): Record<string, unknown> {
-  try {
-    const raw = localStorage.getItem(ONWALL_KEY);
-    if (raw === null) return { ...memory };
-    const parsed: unknown = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
-  } catch {
-    return { ...memory };
+/**
+ * An on-wall store over `storage()`. When it returns null (or throws) the
+ * store lives in memory only; Practice mode passes `() => null` so nothing
+ * reaches the device.
+ */
+export function createOnWallStore(storage: () => Storage | null): OnWallStore {
+  let memory: Starts = {};
+
+  /** Every stored value, valid or not, so stale ones can be found and removed. */
+  function readRaw(): Record<string, unknown> {
+    try {
+      const raw = storage()?.getItem(ONWALL_KEY) ?? null;
+      if (raw === null) return { ...memory };
+      const parsed: unknown = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? (parsed as Record<string, unknown>) : {};
+    } catch {
+      return { ...memory };
+    }
   }
-}
 
-function read(): Starts {
-  const out: Starts = {};
-  for (const [k, v] of Object.entries(readRaw())) if (isEntry(v)) out[k] = v;
-  return out;
-}
-
-function write(starts: Starts): void {
-  memory = starts;
-  try {
-    localStorage.setItem(ONWALL_KEY, JSON.stringify(starts));
-  } catch {
-    // Kept in memory only.
+  function read(): Starts {
+    const out: Starts = {};
+    for (const [k, v] of Object.entries(readRaw())) if (isEntry(v)) out[k] = v;
+    return out;
   }
+
+  function write(starts: Starts): void {
+    memory = starts;
+    try {
+      storage()?.setItem(ONWALL_KEY, JSON.stringify(starts));
+    } catch {
+      // Kept in memory only.
+    }
+  }
+
+  const store: OnWallStore = {
+    start(sessionId, problemId, now) {
+      write({ ...read(), [problemId]: { sessionId, t: now } });
+    },
+    get(sessionId, problemId) {
+      const raw = readRaw();
+      if (!(problemId in raw)) return null;
+      const v = raw[problemId];
+      if (isEntry(v) && v.sessionId === sessionId) return v.t;
+      store.clear(problemId);
+      return null;
+    },
+    clear(problemId) {
+      const raw = readRaw();
+      if (!(problemId in raw)) return;
+      const starts = read();
+      delete starts[problemId];
+      write(starts);
+    },
+  };
+  return store;
 }
 
-export function start(sessionId: string, problemId: string, now: number): void {
-  write({ ...read(), [problemId]: { sessionId, t: now } });
-}
-
-/** The Start moment for this problem in this session; an entry from anywhere else is cleared. */
-export function get(sessionId: string, problemId: string): number | null {
-  const raw = readRaw();
-  if (!(problemId in raw)) return null;
-  const v = raw[problemId];
-  if (isEntry(v) && v.sessionId === sessionId) return v.t;
-  clear(problemId);
-  return null;
-}
-
-export function clear(problemId: string): void {
-  const raw = readRaw();
-  if (!(problemId in raw)) return;
-  const starts = read();
-  delete starts[problemId];
-  write(starts);
-}
+/** The device store, backed by localStorage. */
+export const deviceOnWallStore = createOnWallStore(() => localStorage);
+export const { start, get, clear } = deviceOnWallStore;
