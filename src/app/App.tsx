@@ -9,6 +9,7 @@ import { InviteOnly } from "../screens/InviteOnly/InviteOnly";
 import { Landing } from "../screens/Landing/Landing";
 import { LiveSession } from "../screens/LiveSession/LiveSession";
 import { NotBuilt } from "../screens/NotBuilt/NotBuilt";
+import { Practice } from "../screens/Practice/Practice";
 import { isProtected, navigate, parseRoute, useRoute } from "./router";
 
 type Auth = { status: "loading" } | { status: "anon" } | { status: "error" } | { status: "authed"; me: Me };
@@ -68,9 +69,6 @@ export function App({ source: injected }: { source?: LogSource } = {}) {
 
   // Open routes render without waiting on auth.
   if (route.name === "inviteOnly") return <InviteOnly onSignedIn={confirmSignedIn} />;
-  if (route.name === "session" && route.practice) {
-    return <NotBuilt title="Practice session" back={{ label: "Back to start", path: "/" }} />;
-  }
 
   if (auth.status === "loading") return <Boot />;
   if (auth.status === "error") return <ConnectionError onRetry={() => void boot()} />;
@@ -82,6 +80,8 @@ export function App({ source: injected }: { source?: LogSource } = {}) {
     case "home":
       return <Home me={auth.me} source={source()} onSignedOut={() => setAuth({ status: "anon" })} />;
     case "session":
+      // Practice reads the gyms once through the signed-in source, then runs on its own in-memory log.
+      if (route.practice) return <Practice loadGyms={() => source().gyms()} />;
       return <LiveSession key={route.id} source={source()} sessionId={route.id} />;
     case "progression":
       return <NotBuilt title="Progression" back={{ label: "Back to Home", path: "/home" }} />;

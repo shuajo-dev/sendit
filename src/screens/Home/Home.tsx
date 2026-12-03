@@ -38,7 +38,8 @@ function scaleText(gym: Gym): string {
  * Because a new session ends the open one on the server, Start first waits for
  * queued writes to reach it: otherwise they would arrive after the old session
  * closed and be refused (409) with nobody left on screen to hear about it.
- * The demo account is read-only: it sees its sample sessions but no Start.
+ * The demo account is read-only: it sees its sample sessions, and in Start's
+ * place a practice session at the picked gym that saves nothing.
  */
 export function Home({
   me,
@@ -184,6 +185,23 @@ export function Home({
             </span>
             <Chevron />
           </Link>
+        ) : null}
+
+        {ready && me.isDemo ? (
+          <section className={styles.section} aria-labelledby={startTitle}>
+            <h2 id={startTitle} className={styles.sectionTitle}>
+              Practice a session
+            </h2>
+            <div role="radiogroup" aria-label="Gym" className={styles.gyms}>
+              {ready.gyms.map((g) => (
+                <GymOption key={g.id} gym={g} checked={g.id === gymId} onPick={() => setGymId(g.id)} />
+              ))}
+            </div>
+            <p className={styles.note}>Log a pretend session in this browser. Nothing is saved.</p>
+            <Button variant="start" block disabled={!gymId} onClick={() => gymId && navigate(`/practice?gym=${encodeURIComponent(gymId)}`)}>
+              Try logging a session
+            </Button>
+          </section>
         ) : null}
 
         {ready && !me.isDemo ? (

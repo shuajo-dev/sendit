@@ -181,12 +181,26 @@ describe("Home", () => {
     expect(screen.getByRole("link", { name: /Progression/ }).getAttribute("href")).toBe("/progression");
   });
 
-  it("demo: labels sample data and hides Start", async () => {
-    setup(demo, { recent: [ended("r1", "bhive", T - DAY)] });
+  it("demo: labels sample data and offers practice instead of Start", async () => {
+    window.history.replaceState(null, "", "/home");
+    const { fake, user } = setup(demo, { recent: [ended("r1", "bhive", T - DAY)] });
     expect(screen.getByText(/Sample data/)).toBeTruthy();
     await screen.findByRole("list", { name: "Recent sessions" });
     expect(screen.queryByRole("button", { name: "Start session" })).toBeNull();
-    expect(screen.queryByRole("radiogroup")).toBeNull();
+    // The picker stays, defaulting to the last sample session's gym.
+    expect(((await screen.findByRole("radio", { name: /BHive/ })) as HTMLInputElement).checked).toBe(true);
+    await user.click(screen.getByRole("radio", { name: /Boulder Space/ }));
+    await user.click(screen.getByRole("button", { name: "Try logging a session" }));
+    expect(window.location.pathname + window.location.search).toBe("/practice?gym=boulderspace");
+    expect(fake.source.startSession).not.toHaveBeenCalled();
+  });
+
+  it("non-demo: no practice entry", async () => {
+    setup();
+    await screen.findByRole("radiogroup", { name: "Gym" });
+    expect(screen.getByRole("button", { name: "Start session" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Try logging a session" })).toBeNull();
+    expect(screen.queryByText(/practice/i)).toBeNull();
   });
 
   it("shows a retry when Home can't load, and recovers", async () => {

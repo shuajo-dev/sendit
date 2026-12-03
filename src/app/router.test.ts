@@ -23,11 +23,12 @@ describe("parseRoute", () => {
 });
 
 describe("isProtected", () => {
-  it("guards home, sessions and progression but not practice or invite-only", () => {
+  it("guards home, sessions, practice and progression but not invite-only", () => {
     expect(isProtected(parseRoute("/home"))).toBe(true);
     expect(isProtected(parseRoute("/session/x"))).toBe(true);
     expect(isProtected(parseRoute("/progression/bhive"))).toBe(true);
-    expect(isProtected(parseRoute("/practice"))).toBe(false);
+    // Practice reads the gyms from the API, which needs a signed-in user.
+    expect(isProtected(parseRoute("/practice"))).toBe(true);
     expect(isProtected(parseRoute("/invite-only"))).toBe(false);
     expect(isProtected(parseRoute("/"))).toBe(false);
   });

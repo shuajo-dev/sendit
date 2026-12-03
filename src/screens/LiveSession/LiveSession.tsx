@@ -19,6 +19,7 @@ import { UndoToast } from "./UndoToast";
 import styles from "./LiveSession.module.css";
 
 export const SESSION_ENDED_COPY = "This session has ended. Start a new one from Home.";
+export const PRACTICE_BANNER = "Practice mode. Nothing is saved.";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; gym: Gym; detail: SessionDetail };
 type Toast = { attempt: Attempt; text: string };
@@ -32,11 +33,14 @@ export function LiveSession({
   source,
   sessionId,
   stores = deviceStores,
+  practice = false,
 }: {
   source: LogSource;
   sessionId: string;
   /** Where on-wall moments and added projects live; the device (localStorage) unless given. */
   stores?: SessionStores;
+  /** A browser-only practice session: says nothing is saved, has no sync line and no projects. */
+  practice?: boolean;
 }) {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [projects, setProjects] = useState<OpenProject[]>([]);
@@ -71,13 +75,13 @@ export function LiveSession({
         }
       }
       setOnWall(walls);
-      if (detail.session.endedAt === null) {
+      if (detail.session.endedAt === null && !practice) {
         source.openProjects(gym.id).then(setProjects, () => undefined);
       }
     } catch {
       setLoad((l) => (l.status === "ready" ? l : { status: "error" }));
     }
-  }, [source, sessionId, stores]);
+  }, [source, sessionId, stores, practice]);
 
   useEffect(() => {
     void fetchDetail();
@@ -230,6 +234,11 @@ export function LiveSession({
         {formatDay(session.startedAt)} · started {formatTime(session.startedAt)}
       </p>
 
+      {practice ? (
+        <div className={styles.banner}>
+          <p>{PRACTICE_BANNER}</p>
+        </div>
+      ) : null}
       {dropped === "ended" || readOnly ? (
         <div className={styles.banner} role={dropped ? "alert" : undefined}>
           <p>{dropped === "ended" ? SESSION_ENDED_COPY : "This session has ended."}</p>
@@ -351,7 +360,7 @@ export function LiveSession({
             <PlusIcon />
             New problem
           </button>
-          <SyncStatus pending={pending} />
+          {practice ? null : <SyncStatus pending={pending} />}
         </footer>
       )}
 
@@ -360,7 +369,8 @@ export function LiveSession({
   );
 }
 
-function HomeLink() {
+/** The top bar's back chevron to Home. */
+export function HomeLink() {
   return (
     <Link href="/home" className={styles.back} aria-label="Home">
       <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false">
