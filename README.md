@@ -1,6 +1,6 @@
 # SendIt
 
-A bouldering log that shows progression: attempts, sends and flashes per grade, session over session, per gym, so a climber can see whether they are improving or slumping (five V4s one day, three the next). Logging is built for a phone at the wall: Garmin-style Start, then Fell or Sent for each attempt, two taps or fewer. Each gym keeps its own grade scale (colour tags, V-scale, 1-8 pie slices) and raw grades are never forced into one scale.
+A bouldering log that shows progression: attempts, sends and flashes per grade, session over session, per gym, so a climber can see whether they are improving or slumping (five V4s one day, three the next). Logging is built for a phone at the wall with big buttons since usually our hands are covered with chalk.  Each gym keeps its own grade scale (colour tags, V-scale, 1-8 pie slices) and raw grades are never forced into one scale.
 
 ## Live
 
@@ -8,7 +8,7 @@ A bouldering log that shows progression: attempts, sends and flashes per grade, 
 
 ### Try the demo
 
-Sign-in is invite-only, so reviewers do not need an account. Choose the demo on the landing page.
+Sign-in is invite-only, demo is available on the landing page.
 
 - The demo is **generated sample data** (about six weeks of sessions), not real users. It regenerates weekly so it never looks stale.
 - It is **read-only**: the server rejects writes from the demo account.
@@ -68,22 +68,24 @@ npm run typecheck
 
 Merging to `main` runs `.github/workflows/deploy.yml`: typecheck, tests, build, apply D1 migrations to the remote database, then `wrangler deploy`. Migrations run first so new code never meets an old schema. Pull requests run typecheck and tests only.
 
-Names of what the deployment needs (values are never in the repo):
+Names of what the deployment needs:
 
 - GitHub Actions secrets: `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`
 - Worker secrets: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `ALLOWED_EMAILS`
 
 ## How I built this with Claude
 
-<!-- Josh: edit before merge -->
 
-I built SendIt with Claude as a pair. Claude asked questions, laid out options with trade-offs, and wrote most of the code. I made the product and architecture calls, reviewed every pull request, and personally checked the security-sensitive parts. Every decision and who made it is logged.
+I built SendIt with Claude as a pair. I laid out the architecture and what to build, and Claude wrote most of the code with my checks and direction. I made the product and architecture calls, reviewed every pull request, and personally checked the security-sensitive parts.
 
-- **Design before code.** The first session was only about what I wanted and why. Claude asked how I actually climb and log, between attempts on my phone like my Garmin, and that shaped the Start, then Fell or Sent, flow.
+- **Design before code.** The first session was only about what I wanted and why. Brainstormed with Claude on how I actually climb and log, between attempts on my phone like my Garmin, and that shaped the Start, then Fell or Sent, flow.
 - **Options, not answers.** For each architectural choice Claude gave two or three options and a recommendation. I picked, sometimes against the recommendation: I dropped Hono and Drizzle that Claude had proposed, and kept Arctic when Claude suggested hand-rolling OAuth.
-- **A second reader for the design.** Before any code, a separate agent read the design doc as if it had to build from it alone and raised seven gaps. Claude settled four itself and marked them as its calls; the three that were mine (the demo, who can sign up, deployment) came to me.
-- **Where Claude shaped the design.** It proposed per-gym grade scales after I pointed out that Philippine gyms grade differently, and it caught that password hashing can exceed the free plan's 10 ms CPU limit, which pointed us at SSO.
-- **Small PRs with a journal.** Each PR has a journal entry explaining the concepts and a "what you need to review" list of things I had to check myself, such as the OAuth callback handling and the allowlist check.
-- **Design direction.** I set the typeface, palette and themes. Claude mocked up screens in both themes and I asked for a pass on AI-sounding copy, which produced plain, factual UI text.
+- **A second agent for the design.** Before any code, a separate agent read the design doc as if it had to build from it alone and raised seven gaps. Claude settled four itself and marked them as its calls; the three that were mine (the demo, who can sign up, deployment) came to me.
+- **Where Claude helped shape the design.** It proposed per-gym grade scales after I pointed out that Philippine gyms grade differently, and it caught that password hashing can exceed the free plan's 10 ms CPU limit, which pointed us at SSO.
+- **Small PRs** Each PR has an entry with a "what you need to review" list of things I had to check myself, such as the OAuth callback handling and the allowlist check.
+- **Design direction.** I set the typeface, palette and themes. Claude mocked up screens in both themes and I passed on an AI-sounding copy.
 
-What I'd do differently: _(to be written)_
+To-do:
+- To extend to allow gyms to monitor their members with what they send.
+- To allow gyms to upload their problems so users can monitor what's on the wall. 
+- Deploy a droplet to allow public signups to get more user feedback. 
