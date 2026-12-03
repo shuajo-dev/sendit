@@ -197,7 +197,6 @@ export function Home({
                 <GymOption key={g.id} gym={g} checked={g.id === gymId} onPick={() => setGymId(g.id)} />
               ))}
             </div>
-            <p className={styles.note}>Log a pretend session in this browser. Nothing is saved.</p>
             <Button variant="start" block disabled={!gymId} onClick={() => gymId && navigate(`/practice?gym=${encodeURIComponent(gymId)}`)}>
               Try logging a session
             </Button>
