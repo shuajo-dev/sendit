@@ -94,6 +94,40 @@ describe("Home", () => {
     expect((screen.getByRole("button", { name: "Start session" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
+  it("leaving Home while Start waits for the drain cancels the start", async () => {
+    window.history.replaceState(null, "", "/home");
+    const fake = fakeLogSource({ pending: 1 });
+    const { unmount } = render(<Home me={me} source={fake.source} />);
+    const user = userEvent.setup();
+    await screen.findByRole("radiogroup", { name: "Gym" });
+    await user.click(screen.getByRole("button", { name: "Start session" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Saving 1 change…"));
+    unmount(); // e.g. the climber tapped Resume instead
+    window.history.replaceState(null, "", "/session/open1");
+    await act(async () => fake.setPending(0));
+    await act(async () => new Promise((r) => setTimeout(r, 0)));
+    expect(fake.source.startSession).not.toHaveBeenCalled();
+    expect(window.location.pathname).toBe("/session/open1");
+  });
+
+  it("while Start waits for the drain, Resume, recent sessions and Sign out are disabled", async () => {
+    window.history.replaceState(null, "", "/home");
+    const open: ClimbSession = { id: "open1", gymId: "bhive", startedAt: Date.now() - 20 * 60_000, endedAt: null };
+    const { user } = setup(me, { pending: 1, open, recent: [open, ended("r1", "goodclimbs", T - DAY)] });
+    await screen.findByRole("radiogroup", { name: "Gym" });
+    await user.click(screen.getByRole("button", { name: "Start session" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Saving 1 change…"));
+
+    const resume = screen.getByRole("link", { name: /Resume session/ });
+    const recent = within(screen.getByRole("list", { name: "Recent sessions" })).getByRole("link");
+    expect(resume.getAttribute("aria-disabled")).toBe("true");
+    expect(recent.getAttribute("aria-disabled")).toBe("true");
+    expect((screen.getByRole("button", { name: "Sign out" }) as HTMLButtonElement).disabled).toBe(true);
+    await user.click(resume);
+    await user.click(recent);
+    expect(window.location.pathname).toBe("/home");
+  });
+
   it("with nothing queued, Start posts at once without waiting", async () => {
     const { fake, user } = setup();
     await screen.findByRole("radiogroup", { name: "Gym" });

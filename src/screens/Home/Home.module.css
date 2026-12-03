@@ -231,3 +231,10 @@
   margin-top: auto;
   padding-top: var(--space-4);
 }
+
+/* Held while a start is in flight. */
+.resume[aria-disabled="true"],
+.row[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
+}

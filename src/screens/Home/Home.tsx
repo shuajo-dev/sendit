@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useId, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { MouseEvent } from "react";
 import type { ClimbSession, Gym, Me } from "../../../shared/types";
 import { api } from "../../api/client";
 import { navigate } from "../../app/router";
@@ -56,6 +57,8 @@ export function Home({
   const [startError, setStartError] = useState<string | null>(null);
   /** Writes still queued while Start waits for them; null when not waiting. */
   const [saving, setSaving] = useState<number | null>(null);
+  /** False once Home unmounts, so a start still waiting on the drain never fires after the climber left. */
+  const mounted = useRef(true);
   const [signingOut, setSigningOut] = useState(false);
   const startTitle = useId();
   const recentTitle = useId();
@@ -74,6 +77,13 @@ export function Home({
   useEffect(() => {
     void fetchHome();
   }, [fetchHome]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => source.onPendingChange((n) => setSaving((s) => (s === null ? null : n))), [source]);
 
@@ -96,7 +106,10 @@ export function Home({
     if (!gymId || starting) return;
     setStarting(true);
     setStartError(null);
-    if (!(await drained())) {
+    const ok = await drained();
+    // Left Home meanwhile (Resume, a recent session, Sign out): starting now would end the session they chose.
+    if (!mounted.current) return;
+    if (!ok) {
       setStartError(UNSAVED_ERROR);
       setStarting(false);
       return;
@@ -120,6 +133,12 @@ export function Home({
     onSignedOut?.();
     navigate("/");
   }
+
+  // While a start is in flight (draining or posting), leaving Home is off: the start would land after.
+  const busy = starting;
+  const hold = busy
+    ? { "aria-disabled": true as const, tabIndex: -1, onClick: (e: MouseEvent<HTMLAnchorElement>) => e.preventDefault() }
+    : {};
 
   const ready = load.status === "ready" ? load : null;
   const gymById = new Map((ready?.gyms ?? []).map((g) => [g.id, g]));
@@ -156,7 +175,7 @@ export function Home({
         ) : null}
 
         {ready?.open ? (
-          <Link href={`/session/${encodeURIComponent(ready.open.id)}`} className={styles.resume}>
+          <Link href={`/session/${encodeURIComponent(ready.open.id)}`} className={styles.resume} {...hold}>
             <span className={styles.rowText}>
               <span className={styles.resumeTitle}>Resume session</span>
               <span className={styles.rowSub}>
@@ -205,7 +224,7 @@ export function Home({
               <ul className={styles.list} aria-label="Recent sessions">
                 {past.map((s) => (
                   <li key={s.id}>
-                    <Link href={`/session/${encodeURIComponent(s.id)}`} className={styles.row}>
+                    <Link href={`/session/${encodeURIComponent(s.id)}`} className={styles.row} {...hold}>
                       <span className={styles.rowText}>
                         <span className={styles.rowName}>{gymName(s.gymId)}</span>
                         <span className={styles.rowSub}>
@@ -218,7 +237,7 @@ export function Home({
                 ))}
               </ul>
             )}
-            <Link href="/progression" className={`${styles.row} ${styles.progression}`}>
+            <Link href="/progression" className={`${styles.row} ${styles.progression}`} {...hold}>
               <span className={styles.rowText}>
                 <span className={styles.rowName}>Progression</span>
                 <span className={styles.rowSub}>Sends and flashes per grade, session over session</span>
@@ -229,7 +248,7 @@ export function Home({
         ) : null}
 
         <div className={styles.actions}>
-          <Button variant="ghost" block onClick={signOut} disabled={signingOut}>
+          <Button variant="ghost" block onClick={signOut} disabled={signingOut || busy}>
             Sign out
           </Button>
         </div>

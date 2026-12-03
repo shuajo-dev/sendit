@@ -116,4 +116,14 @@ describe("LiveSession", () => {
     await user.click(within(card).getByRole("button", { name: "Start" }));
     expect(JSON.parse(localStorage.getItem("sendit_onwall")!).p1).toEqual({ sessionId: SID, t: expect.any(Number) });
   });
+
+  it("viewing an ended session leaves another session's on-wall entry alone", async () => {
+    // P1 is on the wall in the live session s2; the climber looks back at ended s1, which also has P1.
+    const entry = { p1: { sessionId: "s2", t: NOW - 30_000 } };
+    localStorage.setItem("sendit_onwall", JSON.stringify(entry));
+    const d = detail({ session: { id: SID, gymId: "bhive", startedAt: NOW - 3_600_000, endedAt: NOW - 600_000 } });
+    const { card } = await setup(d);
+    expect(within(card).queryAllByRole("button")).toHaveLength(0);
+    expect(JSON.parse(localStorage.getItem("sendit_onwall")!)).toEqual(entry);
+  });
 });

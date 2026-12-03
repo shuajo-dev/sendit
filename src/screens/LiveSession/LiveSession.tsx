@@ -48,14 +48,18 @@ export function LiveSession({ source, sessionId }: { source: LogSource; sessionI
       const gym = gyms.find((g) => g.id === detail.session.gymId);
       if (!gym) throw new Error("gym missing");
       setLoad({ status: "ready", gym, detail });
+      // An ended session is read-only and never on the wall. It must not read (and so clear)
+      // on-wall entries: those belong to the live session, which may share these problems.
       const walls: Record<string, number> = {};
-      for (const p of detail.problems) {
-        const t = onWallStore.get(sessionId, p.id);
-        if (t !== null) walls[p.id] = t;
-      }
-      for (const id of Object.keys(added.addedProjects(sessionId))) {
-        const t = onWallStore.get(sessionId, id);
-        if (t !== null) walls[id] = t;
+      if (detail.session.endedAt === null) {
+        for (const p of detail.problems) {
+          const t = onWallStore.get(sessionId, p.id);
+          if (t !== null) walls[p.id] = t;
+        }
+        for (const id of Object.keys(added.addedProjects(sessionId))) {
+          const t = onWallStore.get(sessionId, id);
+          if (t !== null) walls[id] = t;
+        }
       }
       setOnWall(walls);
       if (detail.session.endedAt === null) {
