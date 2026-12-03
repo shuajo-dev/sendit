@@ -85,4 +85,11 @@ describe("LiveSession", () => {
     expect(screen.getByText("This session has ended.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "New problem" })).toBeNull();
   });
+
+  it("an untried problem in an ended session says 'Not tried', with no 'yet'", async () => {
+    const d = detail({ session: { id: SID, gymId: "bhive", startedAt: NOW - 3_600_000, endedAt: NOW - 600_000 } });
+    const { card } = await setup(d);
+    expect(within(card).getByText("Not tried")).toBeTruthy();
+    expect(within(card).queryByText("Not tried yet")).toBeNull();
+  });
 });

@@ -92,7 +92,7 @@ function Sub({ state, projectSince, readOnly, today }: { state: CardState; proje
   const project = projectSince !== null ? `Project · first tried ${formatShortDay(projectSince)}` : null;
   switch (state.kind) {
     case "idle":
-      return <p className={styles.sub}>{project ?? "Not tried yet"}</p>;
+      return <p className={styles.sub}>{project ?? (readOnly ? "Not tried" : "Not tried yet")}</p>;
     case "onWall":
       return project && !readOnly ? <p className={styles.sub}>{project}</p> : null;
     case "resting":
