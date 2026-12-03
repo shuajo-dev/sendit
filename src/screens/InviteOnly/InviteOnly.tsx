@@ -10,7 +10,7 @@ export function InviteOnly({ onSignedIn }: { onSignedIn?: OnSignedIn }) {
   const demo = useDemoSignIn(onSignedIn);
   return (
     <Screen>
-      <TopBar title="sendit.shuajo.dev" quiet />
+      <TopBar />
       <main className={styles.main}>
         <h1 className={styles.title}>This account isn't invited</h1>
         <p className={styles.body}>Sign-in is invite-only. You can still try the demo.</p>

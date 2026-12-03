@@ -18,7 +18,7 @@ export function Landing({ onSignedIn }: { onSignedIn?: OnSignedIn }) {
 
   return (
     <Screen>
-      <TopBar title="sendit.shuajo.dev" quiet />
+      <TopBar />
       <main className={styles.main}>
         <div className={styles.intro}>
           <section className={styles.hero}>

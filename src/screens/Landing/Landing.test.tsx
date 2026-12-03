@@ -61,6 +61,11 @@ describe("Landing", () => {
     expect(screen.getByRole("button", { name: "Try the demo" })).toHaveProperty("disabled", false);
   });
 
+  it("has no site address in the top bar", () => {
+    render(<Landing />);
+    expect(screen.queryByText("sendit.shuajo.dev")).toBeNull();
+  });
+
   it("has a theme toggle", () => {
     render(<Landing />);
     expect(screen.getByRole("button", { name: /Switch to (Night|Chalk) wall/ })).toBeTruthy();
