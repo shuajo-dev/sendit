@@ -78,6 +78,9 @@ export function Landing({ onSignedIn }: { onSignedIn?: OnSignedIn }) {
           <p className={styles.fine}>Sign-in is invite-only. The demo runs on sample data.</p>
         </div>
       </main>
+      <footer className={styles.credit}>
+        Made with <span aria-label="love" role="img">♥</span> by Josh · <a href="https://shuajo.dev">shuajo.dev</a>
+      </footer>
     </Screen>
   );
 }

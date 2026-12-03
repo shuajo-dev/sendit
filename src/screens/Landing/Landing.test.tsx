@@ -15,6 +15,12 @@ describe("Landing", () => {
     expect(screen.getByText(FINE)).toBeTruthy();
   });
 
+  it("credits Josh with a link to shuajo.dev", () => {
+    render(<Landing />);
+    expect(screen.getByRole("contentinfo").textContent).toBe("Made with ♥ by Josh · shuajo.dev");
+    expect(screen.getByRole("link", { name: "shuajo.dev" }).getAttribute("href")).toBe("https://shuajo.dev");
+  });
+
   it("'Sign in with Google' is a plain link to /api/auth/google", () => {
     render(<Landing />);
     const link = screen.getByRole("link", { name: "Sign in with Google" });
