@@ -1,0 +1,243 @@
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-4) 22px;
+}
+
+/* Gym: a labelled native select, 48px, bordered like the other controls. */
+.gymRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.fieldLabel {
+  flex: none;
+  padding-left: 6px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.selectWrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.select {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 40px 0 var(--space-3);
+  appearance: none;
+  background: var(--surface);
+  border: var(--line-w) solid var(--line);
+  border-radius: var(--radius-btn);
+  color: var(--ink);
+  font: 600 var(--text-md) / 1.2 var(--font-sans);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+@media (hover: hover) {
+  .select:hover {
+    border-color: var(--muted);
+  }
+}
+
+.selectChevron {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  translate: 0 -50%;
+  color: var(--ink);
+  pointer-events: none;
+}
+
+/* The comp's meta line: what the bars count. */
+.meta {
+  padding: 0 6px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+/* Grade chips: one row that scrolls sideways on a phone, wraps when there is room. */
+.chips {
+  display: flex;
+  gap: 6px;
+  margin: 0 calc(-1 * var(--space-4));
+  padding: 2px var(--space-4) 4px;
+  overflow-x: auto;
+  scroll-padding-inline: var(--space-4);
+  scrollbar-width: none;
+}
+
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .chips {
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 2px 0 4px;
+    overflow: visible;
+  }
+}
+
+.chip {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--tap);
+  padding: 0 14px 0 10px;
+  background: var(--surface);
+  border: var(--line-w) solid var(--line);
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+
+/* Selected: the 2.5px ink border and a heavier label, so selection is not colour alone. */
+.chipOn {
+  padding: 0 13px 0 9px;
+  border: var(--live-w) solid var(--ink);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .chip:hover:not(.chipOn) {
+    border-color: var(--muted);
+  }
+}
+
+.chip:has(:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.radio {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* The chart card: the comp's surface card with a legend under the bars. */
+.card {
+  padding: 14px 12px 12px;
+  background: var(--surface);
+  border: var(--line-w) solid var(--line);
+  border-radius: var(--radius-card);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 10px 0 0;
+  padding: 0 4px;
+  list-style: none;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.swFlash {
+  background: var(--flash);
+  box-shadow: inset 0 0 0 1px var(--flash-edge);
+}
+
+.swSent {
+  background: var(--sent-bg);
+}
+
+.swTried {
+  border: 2px dashed var(--purple);
+}
+
+/* Slump callout, as the comp has it: a pill, the series in Mono, the note as its sub line. */
+.callout {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 12px 12px;
+  background: var(--surface);
+  border: var(--line-w) solid var(--line);
+  border-radius: 12px;
+  font-size: var(--text-sm);
+}
+
+.pill {
+  margin-bottom: 2px;
+  padding: 4px 9px;
+  border-radius: var(--radius-pill);
+  background: var(--sent-bg);
+  color: var(--sent-fg);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.series strong {
+  font-weight: 700;
+}
+
+.note {
+  color: var(--muted);
+}
+
+.hint,
+.empty {
+  padding: 0 6px;
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+
+.empty {
+  padding: var(--space-6) var(--space-4);
+  background: var(--surface);
+  border: var(--line-w) solid var(--line);
+  border-radius: var(--radius-card);
+  color: var(--ink);
+  font-size: var(--text-md);
+  text-align: center;
+}
+
+.loading {
+  min-height: 320px;
+}
+
+.loadError {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 0 6px;
+}

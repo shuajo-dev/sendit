@@ -1,0 +1,6 @@
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-1) calc(var(--space-4) + 6px) 22px;
+}

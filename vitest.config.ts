@@ -26,6 +26,8 @@ export default defineConfig({
         test: {
           name: "app",
           environment: "jsdom",
+          // Day labels are local time; pin the zone so tests read the same everywhere (Josh's gyms are in Manila).
+          env: { TZ: "Asia/Manila" },
           include: ["src/**/*.test.{ts,tsx}"],
           setupFiles: ["./src/test/setup.ts"],
         },

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import type { Me } from "../../shared/types";
 import { ApiError, api, setOnUnauthenticated } from "../api/client";
 import { apiLogSource } from "../data/apiLogSource";
@@ -8,9 +8,13 @@ import { Home } from "../screens/Home/Home";
 import { InviteOnly } from "../screens/InviteOnly/InviteOnly";
 import { Landing } from "../screens/Landing/Landing";
 import { LiveSession } from "../screens/LiveSession/LiveSession";
-import { NotBuilt } from "../screens/NotBuilt/NotBuilt";
 import { Practice } from "../screens/Practice/Practice";
+import { ProgressionUnavailable } from "../screens/Progression/ProgressionUnavailable";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { isProtected, navigate, parseRoute, useRoute } from "./router";
+
+// Progression carries Chart.js; load it only when someone opens it, so Landing and the live screen stay light.
+const Progression = lazy(() => import("../screens/Progression/Progression").then((m) => ({ default: m.Progression })));
 
 type Auth = { status: "loading" } | { status: "anon" } | { status: "error" } | { status: "authed"; me: Me };
 
@@ -84,7 +88,14 @@ export function App({ source: injected }: { source?: LogSource } = {}) {
       if (route.practice) return <Practice loadGyms={() => source().gyms()} />;
       return <LiveSession key={route.id} source={source()} sessionId={route.id} />;
     case "progression":
-      return <NotBuilt title="Progression" back={{ label: "Back to Home", path: "/home" }} />;
+      return (
+        // A failed chunk (offline, or gone after a deploy) shows the screen's error, not a blank app.
+        <ErrorBoundary fallback={<ProgressionUnavailable />}>
+          <Suspense fallback={<Boot />}>
+            <Progression source={source()} gymId={route.gymId} />
+          </Suspense>
+        </ErrorBoundary>
+      );
   }
 }
 

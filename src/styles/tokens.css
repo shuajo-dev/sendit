@@ -72,6 +72,8 @@
   --sent-fg: #ffffff;
   --flash: #ffe14a;
   --flash-fg: #141414;
+  /* Edge for flash-yellow shapes on the white card: 4.03:1 on #fff, 3.1:1 against the yellow (WCAG 1.4.11). */
+  --flash-edge: #9a7b00;
   --purple: #6a2bb0;
   --cyan: #00739e;
   --live: #141414;
@@ -105,6 +107,8 @@
   --sent-fg: #ffffff;
   --flash: #ffe14a;
   --flash-fg: #141414;
+  /* Yellow already stands 13:1 on the Night card; the edge is the fill itself. */
+  --flash-edge: var(--flash);
   --purple: #b793f2;
   --cyan: #4fd3fa;
   --live: #22c4f0;

@@ -63,6 +63,11 @@ export function createPracticeLogSource(gyms: Gym[], now: () => number, opts: Op
     // No earlier sessions, so no projects carry over.
     openProjects: async () => [],
 
+    // Practice never shows Progression (it is reached only from the signed-in
+    // Home), so there is no chart to feed. Empty rows rather than a throw, so a
+    // caller that does ask gets the "No sessions at this gym yet." state, not a crash.
+    progression: async () => [],
+
     async addProblem(p) {
       const s = session(p.sessionId);
       const problem: Problem = { id: uuid(), gymId: s.gymId, gradeId: p.gradeId, label: p.label, createdAt: now() };
