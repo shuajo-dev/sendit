@@ -286,6 +286,7 @@ export function LiveSession({
                   grade={gradeById.get(problem.gradeId)}
                   scaleKind={gym.scaleKind}
                   state={cardState(problem, detail.attempts, { onWallSince: readOnly ? null : (onWall[problem.id] ?? null), now, createdThisSession: created })}
+                  onWallSince={readOnly ? null : (onWall[problem.id] ?? null)}
                   projectSince={created ? null : (project?.firstTriedAt ?? problem.createdAt)}
                   readOnly={readOnly}
                   onStart={() => start(problem.id)}

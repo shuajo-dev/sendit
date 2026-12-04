@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useState } from "react";
 import type { Grade, Problem, ScaleKind } from "../../../shared/types";
 import { Button } from "../../components/Button";
 import { HoldChip, gradeLabel } from "../../components/HoldChip";
@@ -11,12 +11,31 @@ export interface ProblemCardProps {
   grade: Grade | undefined;
   scaleKind: ScaleKind;
   state: CardState;
+  /** When Start was tapped, while the card is on the wall; null otherwise. */
+  onWallSince: number | null;
   /** First attempt ever, for a project carried over from an earlier session. */
   projectSince: number | null;
   readOnly: boolean;
   onStart: () => void;
   onFell: () => void;
   onSent: () => void;
+}
+
+/** How long Fell and Sent stay disabled after Start, so a double tap on Start can't log an attempt. */
+export const START_GUARD_MS = 1000;
+
+/** False until START_GUARD_MS after `since`; true when there is no Start moment. */
+function useArmed(since: number | null): boolean {
+  const waitFor = (t: number | null) => (t === null ? 0 : t + START_GUARD_MS - Date.now());
+  const [armed, setArmed] = useState(() => waitFor(since) <= 0);
+  useEffect(() => {
+    const ms = waitFor(since);
+    setArmed(ms <= 0);
+    if (ms <= 0) return;
+    const id = setTimeout(() => setArmed(true), ms);
+    return () => clearTimeout(id);
+  }, [since]);
+  return armed;
 }
 
 /** "Blue · cave left", or the grade alone. */
@@ -31,11 +50,12 @@ export function problemName(problem: Problem, grade: Grade | undefined, scaleKin
  * shows Fell / Sent and the timer, sent or flashed shows the result. The
  * live card is raised by its border alone.
  */
-export function ProblemCard({ problem, grade, scaleKind, state, projectSince, readOnly, onStart, onFell, onSent }: ProblemCardProps) {
+export function ProblemCard({ problem, grade, scaleKind, state, onWallSince, projectSince, readOnly, onStart, onFell, onSent }: ProblemCardProps) {
   const nameId = useId();
   const name = problemName(problem, grade, scaleKind);
   const today = projectSince !== null ? " today" : "";
   const live = state.kind === "onWall" && !readOnly;
+  const armed = useArmed(live ? onWallSince : null);
 
   return (
     <article className={live ? `${styles.card} ${styles.live}` : styles.card} aria-labelledby={nameId} data-kind={state.kind}>
@@ -61,10 +81,10 @@ export function ProblemCard({ problem, grade, scaleKind, state, projectSince, re
             <span className={`num ${styles.timer}`}>{formatTimer(state.timerMs ?? 0)}</span>
           </div>
           <div className={styles.btns}>
-            <Button variant="fell" onClick={onFell}>
+            <Button variant="fell" disabled={!armed} onClick={onFell}>
               Fell
             </Button>
-            <Button variant="sent" onClick={onSent}>
+            <Button variant="sent" disabled={!armed} onClick={onSent}>
               Sent
             </Button>
           </div>

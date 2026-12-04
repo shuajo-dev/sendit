@@ -1,8 +1,10 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { ALL_GYMS } from "../../test/fakeLogSource";
 import { Practice, PRACTICE_BANNER } from "./Practice";
+import { tapStart, userOnFakeClock } from "../../test/climb";
+
+afterEach(() => vi.useRealTimers());
 
 const at = (path: string) => window.history.replaceState(null, "", path);
 
@@ -10,7 +12,7 @@ function setup(path = "/practice?gym=bhive", loadGyms = vi.fn(async () => ALL_GY
   at(path);
   const fetch = vi.fn(async () => new Response(null, { status: 500 }));
   vi.stubGlobal("fetch", fetch);
-  const user = userEvent.setup();
+  const user = userOnFakeClock();
   const view = render(<Practice loadGyms={loadGyms} />);
   return { fetch, loadGyms, user, view };
 }
@@ -21,7 +23,7 @@ function spyStorage() {
   return { setItem: vi.spyOn(proto, "setItem"), removeItem: vi.spyOn(proto, "removeItem"), clear: vi.spyOn(proto, "clear") };
 }
 
-async function addProblem(user: ReturnType<typeof userEvent.setup>, grade: string) {
+async function addProblem(user: ReturnType<typeof userOnFakeClock>, grade: string) {
   await user.click(screen.getByRole("button", { name: "New problem" }));
   const sheet = await screen.findByRole("dialog", { name: "New problem" });
   await user.click(within(sheet).getByRole("button", { name: grade }));
@@ -50,10 +52,10 @@ describe("Practice", () => {
     const { fetch, loadGyms, user } = setup();
     await screen.findByRole("heading", { level: 1, name: "BHive" });
     const card = await addProblem(user, "Pink");
-    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await tapStart(user, card);
     await user.click(within(card).getByRole("button", { name: "Fell" }));
     await user.click(await screen.findByRole("button", { name: "Discard" }));
-    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await tapStart(user, card);
     await user.click(within(card).getByRole("button", { name: "Sent" }));
     await user.click(screen.getByRole("button", { name: "End session" }));
     await user.click(within(screen.getByRole("group", { name: "End this session?" })).getByRole("button", { name: "End session" }));
@@ -68,16 +70,16 @@ describe("Practice", () => {
     await screen.findByRole("heading", { level: 1, name: "BHive" });
 
     const pink = await addProblem(user, "Pink");
-    await user.click(within(pink).getByRole("button", { name: "Start" }));
+    await tapStart(user, pink);
     await user.click(within(pink).getByRole("button", { name: "Fell" }));
     await user.click(await screen.findByRole("button", { name: "Discard" }));
     // Discard took the fall back off; start again and send. The fall is gone, so this is a flash.
-    await user.click(within(pink).getByRole("button", { name: "Start" }));
+    await tapStart(user, pink);
     await user.click(within(pink).getByRole("button", { name: "Sent" }));
     expect(await within(pink).findByText("Flashed")).toBeTruthy();
 
     const blue = await addProblem(user, "Blue");
-    await user.click(within(blue).getByRole("button", { name: "Start" }));
+    await tapStart(user, blue);
     expect(within(blue).getByText(/on wall/)).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "End session" }));

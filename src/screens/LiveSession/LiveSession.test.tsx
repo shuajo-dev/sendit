@@ -1,9 +1,11 @@
 import { act, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SessionDetail } from "../../../shared/types";
 import { fakeLogSource } from "../../test/fakeLogSource";
 import { LiveSession } from "./LiveSession";
+import { tapStart, userOnFakeClock } from "../../test/climb";
+
+afterEach(() => vi.useRealTimers());
 
 const NOW = Date.now();
 const SID = "s1";
@@ -17,7 +19,7 @@ const detail = (over: Partial<SessionDetail> = {}): SessionDetail => ({
 
 async function setup(d: SessionDetail = detail()) {
   const fake = fakeLogSource({ detail: d });
-  const user = userEvent.setup();
+  const user = userOnFakeClock();
   render(<LiveSession source={fake.source} sessionId={SID} />);
   const card = await screen.findByRole("article", { name: /Blue · cave left/ });
   return { fake, user, card };
@@ -26,7 +28,7 @@ async function setup(d: SessionDetail = detail()) {
 describe("LiveSession", () => {
   it("Start then Sent logs a sent attempt with startedAt set", async () => {
     const { fake, user, card } = await setup();
-    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await tapStart(user, card);
     expect(within(card).queryByRole("button", { name: "Start" })).toBeNull();
     await user.click(within(card).getByRole("button", { name: "Sent" }));
     expect(fake.source.logAttempt).toHaveBeenCalledTimes(1);
@@ -56,7 +58,7 @@ describe("LiveSession", () => {
 
   it("Discard after Fell deletes the attempt and leaves the card off the wall", async () => {
     const { fake, user, card } = await setup();
-    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await tapStart(user, card);
     await user.click(within(card).getByRole("button", { name: "Fell" }));
     const logged = await fake.source.logAttempt.mock.results[0]!.value;
     await user.click(await screen.findByRole("button", { name: "Discard" }));
@@ -68,7 +70,7 @@ describe("LiveSession", () => {
 
   it("Discard after Sent returns a new problem to not tried", async () => {
     const { user, card } = await setup();
-    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await tapStart(user, card);
     await user.click(within(card).getByRole("button", { name: "Sent" }));
     expect(await within(card).findByText("Flashed")).toBeTruthy();
     await user.click(await screen.findByRole("button", { name: "Discard" }));
@@ -81,7 +83,7 @@ describe("LiveSession", () => {
   it("Discard after a second fall leaves the card resting on the first", async () => {
     const { user, card } = await setup();
     for (let i = 0; i < 2; i++) {
-      await user.click(within(card).getByRole("button", { name: "Start" }));
+      await tapStart(user, card);
       await user.click(within(card).getByRole("button", { name: "Fell" }));
     }
     expect(within(card).getByText(/2 falls/)).toBeTruthy();
@@ -92,9 +94,9 @@ describe("LiveSession", () => {
 
   it("Discard does not take a restarted card off the wall", async () => {
     const { fake, user, card } = await setup();
-    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await tapStart(user, card);
     await user.click(within(card).getByRole("button", { name: "Fell" }));
-    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await tapStart(user, card);
     await user.click(await screen.findByRole("button", { name: "Discard" }));
     expect(fake.source.undoAttempt).toHaveBeenCalledTimes(1);
     expect(buttons(card)).toEqual(["Fell", "Sent"]);
@@ -160,7 +162,7 @@ describe("LiveSession", () => {
 
   it("Start stores the moment for this session", async () => {
     const { user, card } = await setup();
-    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await tapStart(user, card);
     expect(JSON.parse(localStorage.getItem("sendit_onwall")!).p1).toEqual({ sessionId: SID, t: expect.any(Number) });
   });
 
