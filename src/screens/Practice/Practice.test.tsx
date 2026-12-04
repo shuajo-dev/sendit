@@ -52,7 +52,8 @@ describe("Practice", () => {
     const card = await addProblem(user, "Pink");
     await user.click(within(card).getByRole("button", { name: "Start" }));
     await user.click(within(card).getByRole("button", { name: "Fell" }));
-    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    await user.click(within(card).getByRole("button", { name: "Start" }));
     await user.click(within(card).getByRole("button", { name: "Sent" }));
     await user.click(screen.getByRole("button", { name: "End session" }));
     await user.click(within(screen.getByRole("group", { name: "End this session?" })).getByRole("button", { name: "End session" }));
@@ -69,8 +70,9 @@ describe("Practice", () => {
     const pink = await addProblem(user, "Pink");
     await user.click(within(pink).getByRole("button", { name: "Start" }));
     await user.click(within(pink).getByRole("button", { name: "Fell" }));
-    await user.click(await screen.findByRole("button", { name: "Undo" }));
-    // Undo put it back on the wall; send it. The fall was undone, so this is a flash.
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    // Discard took the fall back off; start again and send. The fall is gone, so this is a flash.
+    await user.click(within(pink).getByRole("button", { name: "Start" }));
     await user.click(within(pink).getByRole("button", { name: "Sent" }));
     expect(await within(pink).findByText("Flashed")).toBeTruthy();
 

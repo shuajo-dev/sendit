@@ -51,14 +51,54 @@ describe("LiveSession", () => {
     expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["Start"]);
   });
 
-  it("Undo after Fell calls undoAttempt with the logged attempt's id", async () => {
+  const stat = (name: string) => screen.getByText(name, { selector: "dt" }).nextElementSibling!.textContent;
+  const buttons = (card: HTMLElement) => within(card).getAllByRole("button").map((b) => b.textContent);
+
+  it("Discard after Fell deletes the attempt and leaves the card off the wall", async () => {
     const { fake, user, card } = await setup();
     await user.click(within(card).getByRole("button", { name: "Start" }));
     await user.click(within(card).getByRole("button", { name: "Fell" }));
     const logged = await fake.source.logAttempt.mock.results[0]!.value;
-    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
     expect(fake.source.undoAttempt).toHaveBeenCalledWith(logged.id);
-    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+    expect(buttons(card)).toEqual(["Start"]);
+    expect(JSON.parse(localStorage.getItem("sendit_onwall") ?? "{}")).not.toHaveProperty("p1");
+  });
+
+  it("Discard after Sent returns a new problem to not tried", async () => {
+    const { user, card } = await setup();
+    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await user.click(within(card).getByRole("button", { name: "Sent" }));
+    expect(await within(card).findByText("Flashed")).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(await within(card).findByText("Not tried yet")).toBeTruthy();
+    expect(buttons(card)).toEqual(["Start"]);
+    expect(stat("Flashes")).toBe("0");
+    expect(stat("Sends")).toBe("0");
+  });
+
+  it("Discard after a second fall leaves the card resting on the first", async () => {
+    const { user, card } = await setup();
+    for (let i = 0; i < 2; i++) {
+      await user.click(within(card).getByRole("button", { name: "Start" }));
+      await user.click(within(card).getByRole("button", { name: "Fell" }));
+    }
+    expect(within(card).getByText(/2 falls/)).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(await within(card).findByText(/1 fall\b.*resting/)).toBeTruthy();
+    expect(buttons(card)).toEqual(["Start"]);
+  });
+
+  it("Discard does not take a restarted card off the wall", async () => {
+    const { fake, user, card } = await setup();
+    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await user.click(within(card).getByRole("button", { name: "Fell" }));
+    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(fake.source.undoAttempt).toHaveBeenCalledTimes(1);
+    expect(buttons(card)).toEqual(["Fell", "Sent"]);
+    expect(within(card).getByText(/on wall/)).toBeTruthy();
   });
 
   it("adding a problem takes exactly two taps in the sheet when the label is empty", async () => {

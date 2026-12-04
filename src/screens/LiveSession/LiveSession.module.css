@@ -309,7 +309,7 @@
   overflow-wrap: anywhere;
 }
 
-.undo {
+.discard {
   flex: none;
   min-width: 72px;
   min-height: var(--tap);

@@ -15,7 +15,7 @@ import { useNow } from "../../session/useNow";
 import { NewProblemSheet } from "./NewProblemSheet";
 import { ProblemCard, problemName } from "./ProblemCard";
 import { SyncStatus } from "./SyncStatus";
-import { UndoToast } from "./UndoToast";
+import { DiscardToast } from "./DiscardToast";
 import styles from "./LiveSession.module.css";
 
 export const SESSION_ENDED_COPY = "This session has ended. Start a new one from Home.";
@@ -185,17 +185,13 @@ export function LiveSession({
     setToast({ attempt, text: `${result === "fell" ? "Fall" : "Send"} logged on ${name}` });
   };
 
-  const undo = async () => {
+  const discard = async () => {
     if (!toast) return;
     const { attempt } = toast;
     setToast(null);
     await source.undoAttempt(attempt.id);
+    // The attempt never happened. On-wall state is left alone: the card may already be on its next attempt.
     setDetail((d) => ({ ...d, attempts: d.attempts.filter((a) => a.id !== attempt.id) }));
-    // Undo puts the card back where the tap found it: on the wall if Start was used.
-    if (attempt.startedAt !== null) {
-      stores.onWall.start(session.id, attempt.problemId, attempt.startedAt);
-      setOnWall((w) => ({ ...w, [attempt.problemId]: attempt.startedAt! }));
-    }
   };
 
   const addProblem = async (gradeId: string, label: string | null) => {
@@ -355,7 +351,7 @@ export function LiveSession({
 
       {readOnly ? null : (
         <footer className={styles.foot}>
-          {toast ? <UndoToast key={toast.attempt.id} text={toast.text} onUndo={() => void undo()} onExpire={() => setToast(null)} /> : null}
+          {toast ? <DiscardToast key={toast.attempt.id} text={toast.text} onDiscard={() => void discard()} onExpire={() => setToast(null)} /> : null}
           <button ref={newProblemRef} type="button" className={styles.add} onClick={() => setSheet(true)}>
             <PlusIcon />
             New problem
