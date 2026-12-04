@@ -85,14 +85,3 @@
 .btns > * {
   flex: 1;
 }
-
-/* Skip-Start path: Start leads, Fell / Sent stay full height but narrow. */
-.btns > .grow {
-  flex: 1 1 auto;
-}
-
-.btns > .compact {
-  flex: 0 0 auto;
-  min-width: 72px;
-  padding-inline: var(--space-3);
-}

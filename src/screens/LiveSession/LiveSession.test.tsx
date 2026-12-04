@@ -38,15 +38,22 @@ describe("LiveSession", () => {
     expect(a.startedAt!).toBeLessThanOrEqual(a.endedAt);
   });
 
-  it("Sent on an idle card (skip Start) logs startedAt: null", async () => {
-    const { fake, user, card } = await setup();
-    await user.click(within(card).getByRole("button", { name: "Sent" }));
-    expect(fake.source.logAttempt).toHaveBeenCalledWith(expect.objectContaining({ startedAt: null, result: "sent", problemId: "p1" }));
-    expect(await within(card).findByText("Flashed")).toBeTruthy();
+  it("an idle card offers only Start", async () => {
+    const { card } = await setup();
+    expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["Start"]);
+  });
+
+  it("a resting card offers only Start", async () => {
+    const { card } = await setup(
+      detail({ attempts: [{ id: "a1", sessionId: SID, problemId: "p1", startedAt: NOW - 120_000, endedAt: NOW - 60_000, result: "fell" }] }),
+    );
+    expect(within(card).getByText(/1 fall/)).toBeTruthy();
+    expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["Start"]);
   });
 
   it("Undo after Fell calls undoAttempt with the logged attempt's id", async () => {
     const { fake, user, card } = await setup();
+    await user.click(within(card).getByRole("button", { name: "Start" }));
     await user.click(within(card).getByRole("button", { name: "Fell" }));
     const logged = await fake.source.logAttempt.mock.results[0]!.value;
     await user.click(await screen.findByRole("button", { name: "Undo" }));

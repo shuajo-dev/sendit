@@ -192,7 +192,7 @@ export function generateDemoData(now: number, gyms: Gym[], seed: number): DemoDa
         id: uuidFrom(rng),
         sessionId: session.id,
         problemId: e.item.problem.id,
-        startedAt: rng() < 0.2 ? null : trueStart,
+        startedAt: trueStart,
         endedAt: t,
         result: e.result,
       });

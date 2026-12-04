@@ -74,6 +74,16 @@ describe("generateDemoData", () => {
     expect(Math.max(...perWeek.values())).toBeLessThanOrEqual(4);
   });
 
+  it("every demo attempt records a Start", async () => {
+    const gyms = await listGyms(env.DB);
+    const { attempts } = generateDemoData(NOW, gyms, demoSeed(NOW));
+    expect(attempts.length).toBeGreaterThan(0);
+    for (const a of attempts) {
+      expect(a.startedAt).not.toBeNull();
+      expect(a.startedAt!).toBeLessThanOrEqual(a.endedAt);
+    }
+  });
+
   it("is deterministic for the same now and seed, with uuid-shaped ids", async () => {
     const gyms = await listGyms(env.DB);
     const a = generateDemoData(NOW, gyms, 49);
@@ -100,10 +110,8 @@ describe("generateDemoData", () => {
       expect(p.gymId).toBe(s.gymId);
       expect(a.endedAt).toBeGreaterThanOrEqual(s.startedAt);
       expect(a.endedAt).toBeLessThanOrEqual(s.endedAt!);
-      if (a.startedAt !== null) {
-        expect(a.startedAt).toBeGreaterThanOrEqual(s.startedAt);
-        expect(a.startedAt).toBeLessThan(a.endedAt);
-      }
+      expect(a.startedAt!).toBeGreaterThanOrEqual(s.startedAt);
+      expect(a.startedAt!).toBeLessThan(a.endedAt);
       firstEnd.set(p.id, Math.min(firstEnd.get(p.id) ?? Infinity, a.endedAt));
     }
     for (const p of problems) {
@@ -111,9 +119,6 @@ describe("generateDemoData", () => {
       expect(p.createdAt).toBeLessThanOrEqual(firstEnd.get(p.id)!);
       if (p.label !== null) expect(p.label.length).toBeLessThanOrEqual(24);
     }
-    const nullShare = attempts.filter((a) => a.startedAt === null).length / attempts.length;
-    expect(nullShare).toBeGreaterThan(0.1);
-    expect(nullShare).toBeLessThan(0.3);
     expect(attempts.length).toBeLessThan(600);
     expect(sessions.length + problems.length + attempts.length).toBeLessThan(900);
   });

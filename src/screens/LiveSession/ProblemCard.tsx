@@ -27,9 +27,9 @@ export function problemName(problem: Problem, grade: Grade | undefined, scaleKin
 
 /**
  * One problem in the session. Its state picks the one action it needs:
- * idle or resting shows Start (plus compact Fell / Sent for a climb that
- * skipped Start), on the wall shows Fell / Sent and the timer, sent or
- * flashed shows the result. The live card is raised by its border alone.
+ * idle or resting shows Start (the only way onto the wall), on the wall
+ * shows Fell / Sent and the timer, sent or flashed shows the result. The
+ * live card is raised by its border alone.
  */
 export function ProblemCard({ problem, grade, scaleKind, state, projectSince, readOnly, onStart, onFell, onSent }: ProblemCardProps) {
   const nameId = useId();
@@ -73,14 +73,8 @@ export function ProblemCard({ problem, grade, scaleKind, state, projectSince, re
 
       {!readOnly && (state.kind === "idle" || state.kind === "resting") ? (
         <div className={styles.btns}>
-          <Button variant="start" className={styles.grow} onClick={onStart}>
+          <Button variant="start" onClick={onStart}>
             Start
-          </Button>
-          <Button variant="fell" className={styles.compact} onClick={onFell}>
-            Fell
-          </Button>
-          <Button variant="sent" className={styles.compact} onClick={onSent}>
-            Sent
           </Button>
         </div>
       ) : null}
