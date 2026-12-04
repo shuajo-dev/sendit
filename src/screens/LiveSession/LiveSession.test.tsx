@@ -1,9 +1,11 @@
 import { act, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SessionDetail } from "../../../shared/types";
 import { fakeLogSource } from "../../test/fakeLogSource";
 import { LiveSession } from "./LiveSession";
+import { tapStart, userOnFakeClock } from "../../test/climb";
+
+afterEach(() => vi.useRealTimers());
 
 const NOW = Date.now();
 const SID = "s1";
@@ -17,7 +19,7 @@ const detail = (over: Partial<SessionDetail> = {}): SessionDetail => ({
 
 async function setup(d: SessionDetail = detail()) {
   const fake = fakeLogSource({ detail: d });
-  const user = userEvent.setup();
+  const user = userOnFakeClock();
   render(<LiveSession source={fake.source} sessionId={SID} />);
   const card = await screen.findByRole("article", { name: /Blue · cave left/ });
   return { fake, user, card };
@@ -26,7 +28,7 @@ async function setup(d: SessionDetail = detail()) {
 describe("LiveSession", () => {
   it("Start then Sent logs a sent attempt with startedAt set", async () => {
     const { fake, user, card } = await setup();
-    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await tapStart(user, card);
     expect(within(card).queryByRole("button", { name: "Start" })).toBeNull();
     await user.click(within(card).getByRole("button", { name: "Sent" }));
     expect(fake.source.logAttempt).toHaveBeenCalledTimes(1);
@@ -38,20 +40,67 @@ describe("LiveSession", () => {
     expect(a.startedAt!).toBeLessThanOrEqual(a.endedAt);
   });
 
-  it("Sent on an idle card (skip Start) logs startedAt: null", async () => {
-    const { fake, user, card } = await setup();
-    await user.click(within(card).getByRole("button", { name: "Sent" }));
-    expect(fake.source.logAttempt).toHaveBeenCalledWith(expect.objectContaining({ startedAt: null, result: "sent", problemId: "p1" }));
-    expect(await within(card).findByText("Flashed")).toBeTruthy();
+  it("an idle card offers only Start", async () => {
+    const { card } = await setup();
+    expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["Start"]);
   });
 
-  it("Undo after Fell calls undoAttempt with the logged attempt's id", async () => {
+  it("a resting card offers only Start", async () => {
+    const { card } = await setup(
+      detail({ attempts: [{ id: "a1", sessionId: SID, problemId: "p1", startedAt: NOW - 120_000, endedAt: NOW - 60_000, result: "fell" }] }),
+    );
+    expect(within(card).getByText(/1 fall/)).toBeTruthy();
+    expect(within(card).getAllByRole("button").map((b) => b.textContent)).toEqual(["Start"]);
+  });
+
+  const stat = (name: string) => screen.getByText(name, { selector: "dt" }).nextElementSibling!.textContent;
+  const buttons = (card: HTMLElement) => within(card).getAllByRole("button").map((b) => b.textContent);
+
+  it("Discard after Fell deletes the attempt and leaves the card off the wall", async () => {
     const { fake, user, card } = await setup();
+    await tapStart(user, card);
     await user.click(within(card).getByRole("button", { name: "Fell" }));
     const logged = await fake.source.logAttempt.mock.results[0]!.value;
-    await user.click(await screen.findByRole("button", { name: "Undo" }));
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
     expect(fake.source.undoAttempt).toHaveBeenCalledWith(logged.id);
-    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Discard" })).toBeNull();
+    expect(buttons(card)).toEqual(["Start"]);
+    expect(JSON.parse(localStorage.getItem("sendit_onwall") ?? "{}")).not.toHaveProperty("p1");
+  });
+
+  it("Discard after Sent returns a new problem to not tried", async () => {
+    const { user, card } = await setup();
+    await tapStart(user, card);
+    await user.click(within(card).getByRole("button", { name: "Sent" }));
+    expect(await within(card).findByText("Flashed")).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(await within(card).findByText("Not tried yet")).toBeTruthy();
+    expect(buttons(card)).toEqual(["Start"]);
+    expect(stat("Flashes")).toBe("0");
+    expect(stat("Sends")).toBe("0");
+  });
+
+  it("Discard after a second fall leaves the card resting on the first", async () => {
+    const { user, card } = await setup();
+    for (let i = 0; i < 2; i++) {
+      await tapStart(user, card);
+      await user.click(within(card).getByRole("button", { name: "Fell" }));
+    }
+    expect(within(card).getByText(/2 falls/)).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(await within(card).findByText(/1 fall\b.*resting/)).toBeTruthy();
+    expect(buttons(card)).toEqual(["Start"]);
+  });
+
+  it("Discard does not take a restarted card off the wall", async () => {
+    const { fake, user, card } = await setup();
+    await tapStart(user, card);
+    await user.click(within(card).getByRole("button", { name: "Fell" }));
+    await tapStart(user, card);
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    expect(fake.source.undoAttempt).toHaveBeenCalledTimes(1);
+    expect(buttons(card)).toEqual(["Fell", "Sent"]);
+    expect(within(card).getByText(/on wall/)).toBeTruthy();
   });
 
   it("adding a problem takes exactly two taps in the sheet when the label is empty", async () => {
@@ -100,20 +149,20 @@ describe("LiveSession", () => {
     expect(JSON.parse(localStorage.getItem("sendit_onwall")!)).toEqual({});
   });
 
-  it("a Start moment from before the session began is logged as startedAt: null", async () => {
+  it("a Start moment from before the session began (phone clock behind) is clamped to the session start", async () => {
     const d = detail();
     localStorage.setItem("sendit_onwall", JSON.stringify({ p1: { sessionId: SID, t: d.session.startedAt - 60_000 } }));
     const { fake, user, card } = await setup(d);
     // The entry belongs to this session, so the card is on the wall (no Start)...
     expect(within(card).queryByRole("button", { name: "Start" })).toBeNull();
     await user.click(within(card).getByRole("button", { name: "Sent" }));
-    // ...but its moment predates the session, so it is not trusted as the start.
-    expect(fake.source.logAttempt).toHaveBeenCalledWith(expect.objectContaining({ startedAt: null, result: "sent" }));
+    // ...but its moment predates the session (the phone's clock is behind the server's), so it is clamped.
+    expect(fake.source.logAttempt).toHaveBeenCalledWith(expect.objectContaining({ startedAt: d.session.startedAt, result: "sent" }));
   });
 
   it("Start stores the moment for this session", async () => {
     const { user, card } = await setup();
-    await user.click(within(card).getByRole("button", { name: "Start" }));
+    await tapStart(user, card);
     expect(JSON.parse(localStorage.getItem("sendit_onwall")!).p1).toEqual({ sessionId: SID, t: expect.any(Number) });
   });
 

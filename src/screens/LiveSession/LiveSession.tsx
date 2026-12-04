@@ -15,7 +15,7 @@ import { useNow } from "../../session/useNow";
 import { NewProblemSheet } from "./NewProblemSheet";
 import { ProblemCard, problemName } from "./ProblemCard";
 import { SyncStatus } from "./SyncStatus";
-import { UndoToast } from "./UndoToast";
+import { DiscardToast } from "./DiscardToast";
 import styles from "./LiveSession.module.css";
 
 export const SESSION_ENDED_COPY = "This session has ended. Start a new one from Home.";
@@ -175,8 +175,9 @@ export function LiveSession({
   const log = async (problem: Problem, result: AttemptResult) => {
     const endedAt = Date.now();
     const since = onWall[problem.id] ?? null;
-    // A Start moment from before this session began can't be this attempt's start: log it as skipped.
-    const startedAt = since === null || since < session.startedAt ? null : Math.min(since, endedAt);
+    // Start is the only way onto the wall, so there is always a moment. One from before the session began
+    // means the phone's clock is behind the server's: clamp it into the session rather than drop it.
+    const startedAt = since === null ? null : Math.min(Math.max(since, session.startedAt), endedAt);
     stores.onWall.clear(problem.id);
     setOnWall(({ [problem.id]: _, ...rest }) => rest);
     const attempt = await source.logAttempt({ sessionId: session.id, problemId: problem.id, startedAt, endedAt, result });
@@ -185,17 +186,13 @@ export function LiveSession({
     setToast({ attempt, text: `${result === "fell" ? "Fall" : "Send"} logged on ${name}` });
   };
 
-  const undo = async () => {
+  const discard = async () => {
     if (!toast) return;
     const { attempt } = toast;
     setToast(null);
     await source.undoAttempt(attempt.id);
+    // The attempt never happened. On-wall state is left alone: the card may already be on its next attempt.
     setDetail((d) => ({ ...d, attempts: d.attempts.filter((a) => a.id !== attempt.id) }));
-    // Undo puts the card back where the tap found it: on the wall if Start was used.
-    if (attempt.startedAt !== null) {
-      stores.onWall.start(session.id, attempt.problemId, attempt.startedAt);
-      setOnWall((w) => ({ ...w, [attempt.problemId]: attempt.startedAt! }));
-    }
   };
 
   const addProblem = async (gradeId: string, label: string | null) => {
@@ -289,6 +286,7 @@ export function LiveSession({
                   grade={gradeById.get(problem.gradeId)}
                   scaleKind={gym.scaleKind}
                   state={cardState(problem, detail.attempts, { onWallSince: readOnly ? null : (onWall[problem.id] ?? null), now, createdThisSession: created })}
+                  onWallSince={readOnly ? null : (onWall[problem.id] ?? null)}
                   projectSince={created ? null : (project?.firstTriedAt ?? problem.createdAt)}
                   readOnly={readOnly}
                   onStart={() => start(problem.id)}
@@ -355,7 +353,7 @@ export function LiveSession({
 
       {readOnly ? null : (
         <footer className={styles.foot}>
-          {toast ? <UndoToast key={toast.attempt.id} text={toast.text} onUndo={() => void undo()} onExpire={() => setToast(null)} /> : null}
+          {toast ? <DiscardToast key={toast.attempt.id} text={toast.text} onDiscard={() => void discard()} onExpire={() => setToast(null)} /> : null}
           <button ref={newProblemRef} type="button" className={styles.add} onClick={() => setSheet(true)}>
             <PlusIcon />
             New problem
