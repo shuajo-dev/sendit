@@ -175,8 +175,9 @@ export function LiveSession({
   const log = async (problem: Problem, result: AttemptResult) => {
     const endedAt = Date.now();
     const since = onWall[problem.id] ?? null;
-    // A Start moment from before this session began can't be this attempt's start: log it as skipped.
-    const startedAt = since === null || since < session.startedAt ? null : Math.min(since, endedAt);
+    // Start is the only way onto the wall, so there is always a moment. One from before the session began
+    // means the phone's clock is behind the server's: clamp it into the session rather than drop it.
+    const startedAt = since === null ? null : Math.min(Math.max(since, session.startedAt), endedAt);
     stores.onWall.clear(problem.id);
     setOnWall(({ [problem.id]: _, ...rest }) => rest);
     const attempt = await source.logAttempt({ sessionId: session.id, problemId: problem.id, startedAt, endedAt, result });

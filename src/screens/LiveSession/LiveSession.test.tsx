@@ -147,15 +147,15 @@ describe("LiveSession", () => {
     expect(JSON.parse(localStorage.getItem("sendit_onwall")!)).toEqual({});
   });
 
-  it("a Start moment from before the session began is logged as startedAt: null", async () => {
+  it("a Start moment from before the session began (phone clock behind) is clamped to the session start", async () => {
     const d = detail();
     localStorage.setItem("sendit_onwall", JSON.stringify({ p1: { sessionId: SID, t: d.session.startedAt - 60_000 } }));
     const { fake, user, card } = await setup(d);
     // The entry belongs to this session, so the card is on the wall (no Start)...
     expect(within(card).queryByRole("button", { name: "Start" })).toBeNull();
     await user.click(within(card).getByRole("button", { name: "Sent" }));
-    // ...but its moment predates the session, so it is not trusted as the start.
-    expect(fake.source.logAttempt).toHaveBeenCalledWith(expect.objectContaining({ startedAt: null, result: "sent" }));
+    // ...but its moment predates the session (the phone's clock is behind the server's), so it is clamped.
+    expect(fake.source.logAttempt).toHaveBeenCalledWith(expect.objectContaining({ startedAt: d.session.startedAt, result: "sent" }));
   });
 
   it("Start stores the moment for this session", async () => {
